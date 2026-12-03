@@ -16,7 +16,12 @@ import { IS_PUBLIC_ROUTE } from './public.decorator';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const ALLOW_MULTIPART = Symbol('allow-multipart');
+const ALLOW_NATIVE_PUBLIC_MUTATION = Symbol('allow-native-public-mutation');
+const MOBILE_CLIENT_HEADER = 'x-mensah-client';
+const MOBILE_CLIENT_VALUE = 'mobile-v1';
 export const AllowMultipart = () => SetMetadata(ALLOW_MULTIPART, true);
+export const AllowNativePublicMutation = () =>
+  SetMetadata(ALLOW_NATIVE_PUBLIC_MUTATION, true);
 
 @Injectable()
 export class OriginGuard implements CanActivate {
@@ -44,7 +49,17 @@ export class OriginGuard implements CanActivate {
       requiresAdminOrigin ? 'ADMIN_ORIGIN' : 'WEB_ORIGIN',
       { infer: true },
     );
-    if (request.headers.origin !== allowedOrigin) {
+    const allowsNativePublicMutation =
+      isPublic &&
+      this.reflector.getAllAndOverride<boolean>(ALLOW_NATIVE_PUBLIC_MUTATION, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+    const isDeclaredNativeClient =
+      allowsNativePublicMutation &&
+      request.headers.origin === undefined &&
+      request.headers[MOBILE_CLIENT_HEADER] === MOBILE_CLIENT_VALUE;
+    if (!isDeclaredNativeClient && request.headers.origin !== allowedOrigin) {
       throw new ForbiddenException('Request origin is not allowed');
     }
 

@@ -80,6 +80,22 @@ describe('public cart HTTP boundary', () => {
       .expect(415);
   });
 
+  it('allows declared native JSON mutations without a browser Origin', async () => {
+    const response = await request(app.getHttpServer())
+      .put('/public/cart/items/folding-chair')
+      .set('x-mensah-client', 'mobile-v1')
+      .set('Content-Type', 'application/json')
+      .send({ desiredQuantity: 2 })
+      .expect(200);
+    expect(response.headers['x-rental-cart-token']).toBe('a'.repeat(43));
+
+    await request(app.getHttpServer())
+      .put('/public/cart/items/folding-chair')
+      .set('Content-Type', 'application/json')
+      .send({ desiredQuantity: 2 })
+      .expect(403);
+  });
+
   it('validates input and returns the capability in headers only', async () => {
     await request(app.getHttpServer())
       .put('/public/cart/items/folding-chair')

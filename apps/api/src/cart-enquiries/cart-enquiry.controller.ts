@@ -25,6 +25,7 @@ import {
 } from '@mensah-rentals/validation';
 
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
+import { AllowNativePublicMutation } from '../auth/origin.guard';
 import { Public } from '../auth/public.decorator';
 import { ZodBodyPipe } from '../auth/zod-body.pipe';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
@@ -41,6 +42,7 @@ export class PublicCartEnquiryController {
   ) {}
 
   @Public()
+  @AllowNativePublicMutation()
   @Post()
   @HttpCode(202)
   @UseGuards(CartEnquiryRateLimitGuard)

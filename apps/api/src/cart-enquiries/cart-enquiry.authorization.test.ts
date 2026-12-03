@@ -114,6 +114,24 @@ describe('cart enquiry authorization and public safety', () => {
     );
   });
 
+  it('accepts a declared native enquiry without a browser Origin', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/public/cart/enquiries')
+      .set('Content-Type', 'application/json')
+      .set('x-mensah-client', 'mobile-v1')
+      .set('x-rental-cart-token', token)
+      .send(valid)
+      .expect(202);
+    expect(response.body).toMatchObject({ accepted: true });
+
+    await request(app.getHttpServer())
+      .post('/public/cart/enquiries')
+      .set('Content-Type', 'application/json')
+      .set('x-rental-cart-token', token)
+      .send(valid)
+      .expect(403);
+  });
+
   it('rejects foreign origins and invalid bodies', async () => {
     await request(app.getHttpServer())
       .post('/public/cart/enquiries')

@@ -19,6 +19,7 @@ import {
 import type { Response } from 'express';
 
 import { Public } from '../auth/public.decorator';
+import { AllowNativePublicMutation } from '../auth/origin.guard';
 import { ZodBodyPipe } from '../auth/zod-body.pipe';
 import {
   type CartOperationResult,
@@ -29,6 +30,7 @@ import { PublicCartRateLimitGuard } from './public-cart-rate-limit.guard';
 const TOKEN_HEADER = 'x-rental-cart-token';
 
 @Public()
+@AllowNativePublicMutation()
 @UseGuards(PublicCartRateLimitGuard)
 @Controller('public/cart')
 export class PublicCartController {
