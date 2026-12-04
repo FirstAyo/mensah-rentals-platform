@@ -11,6 +11,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
+
 const states = ['ALL', 'DRAFT', 'PUBLISHED', 'ARCHIVED'] as const;
 
 export function GalleryProjectList({ canEdit }: { canEdit: boolean }) {
@@ -73,27 +79,38 @@ export function GalleryProjectList({ canEdit }: { canEdit: boolean }) {
         ) : null}
       </header>
 
-      <form
-        className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-[minmax(16rem,1fr)_16rem_14rem_auto]"
+      <AdminFilterBar
+        className="sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1fr)_14rem_12rem_auto]"
+        label="Gallery project filters"
+        onReset={
+          search || serviceType || state !== 'ALL'
+            ? () => {
+                setSearch('');
+                setServiceType('');
+                setState('ALL');
+                setPage(1);
+              }
+            : undefined
+        }
         onSubmit={(event) => {
           event.preventDefault();
-          setPage(1);
-          void load();
+          if (page === 1) void load();
+          else setPage(1);
         }}
       >
-        <label className="text-sm font-medium">
-          Search
-          <input
-            className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3"
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Title or slug"
-            value={search}
-          />
-        </label>
-        <label className="text-sm font-medium">
+        <AdminSearchField
+          label="Search"
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Title or slug"
+          value={search}
+        />
+        <label className="grid gap-1.5 text-sm font-medium">
           Service
           <select
-            className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setServiceType(event.target.value as GalleryServiceType | '');
               setPage(1);
@@ -108,10 +125,10 @@ export function GalleryProjectList({ canEdit }: { canEdit: boolean }) {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-medium">
           State
           <select
-            className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setState(event.target.value as (typeof states)[number]);
               setPage(1);
@@ -131,7 +148,7 @@ export function GalleryProjectList({ canEdit }: { canEdit: boolean }) {
         >
           Apply
         </button>
-      </form>
+      </AdminFilterBar>
 
       {loading ? (
         <div

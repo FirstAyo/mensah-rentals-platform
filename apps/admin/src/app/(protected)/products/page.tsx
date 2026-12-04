@@ -7,6 +7,7 @@ export default async function ProductsPage() {
       canCreate={user.permissionKeys.includes('product.create')}
       canDelete={user.permissionKeys.includes('product.delete')}
       canUpdate={user.permissionKeys.includes('product.update')}
+      canViewCategories={user.permissionKeys.includes('category.view')}
       resource="products"
       title="Products"
     />

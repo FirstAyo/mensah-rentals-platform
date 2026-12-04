@@ -23,11 +23,72 @@ async function login(
 }
 
 async function findProductRow(page: Page, name: string) {
-  await page.getByRole('textbox', { name: 'Search' }).fill(name);
+  await page.getByRole('searchbox', { name: 'Search products' }).fill(name);
   const row = page.locator('tbody tr').filter({ hasText: name });
   await expect(row).toHaveCount(1);
   return row;
 }
+
+test('@products combines catalogue filters and deletes a test product image', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop-1024');
+  const name = required('PHASE16_3_REFERENCED_PRODUCT_NAME');
+  await login(page);
+  await page.goto('http://localhost:3001/products');
+  const row = await findProductRow(page, name);
+  const filters = page.getByRole('region', {
+    name: 'Search and filter products',
+  });
+  await filters
+    .getByLabel('Category')
+    .selectOption({ label: await row.locator('td').nth(1).innerText() });
+  await filters.getByLabel('Status').selectOption('false');
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText('No products match this view.')).toBeVisible();
+  await filters.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(filters.getByLabel('Status')).toHaveValue('');
+  await expect(filters.getByLabel('Category')).toHaveValue('');
+  await expect(filters.getByRole('searchbox')).toHaveValue('');
+  await (await findProductRow(page, name))
+    .getByRole('link', { name: 'Edit' })
+    .click();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = '#367c9e';
+    context.fillRect(0, 0, 32, 32);
+    return canvas.toDataURL().split(',')[1];
+  });
+  const alt = 'Automated image deletion fixture';
+  await page.getByLabel('Choose image').setInputFiles({
+    name: 'delete-fixture.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(png, 'base64'),
+  });
+  await page.getByLabel('Descriptive alt text').fill(alt);
+  await page.getByRole('button', { name: 'Upload optimized image' }).click();
+  const remove = page.getByRole('button', { name: `Remove ${alt}` });
+  await expect(remove).toBeVisible();
+  await remove.click();
+  const deletion = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      /\/api\/catalogue\/products\/[^/]+\/images\/[^/]+$/.test(response.url()),
+  );
+  await page
+    .getByRole('dialog', { name: 'Remove product image?' })
+    .getByRole('button', { name: 'Remove image' })
+    .click();
+  expect((await deletion).ok()).toBe(true);
+  await expect(remove).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Product images' }),
+  ).toBeVisible();
+  await expect(remove).toHaveCount(0);
+});
 
 test('@products Phase 19.2.4 rich editor exposes the supported semantic toolbar accessibly', async ({
   page,

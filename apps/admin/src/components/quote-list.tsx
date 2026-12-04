@@ -12,6 +12,11 @@ import {
 } from '@tanstack/react-table';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
 
 const cad = new Intl.NumberFormat('en-CA', {
   style: 'currency',
@@ -97,23 +102,46 @@ function QuoteListContent() {
           create orders.
         </p>
       </header>
-      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-4">
-        <label>
-          <span className="sr-only">Search quotes</span>
-          <input
-            className="w-full rounded-lg border bg-background px-3 py-2"
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Search quote, request, or customer"
-            value={search}
-          />
-        </label>
-        <label>
-          <span className="sr-only">Filter by status</span>
+      <AdminFilterBar
+        className="sm:grid-cols-2 xl:grid-cols-4"
+        label="Quote filters"
+        onReset={
+          search ||
+          status ||
+          createdByUserId ||
+          validUntilFrom ||
+          validUntilTo ||
+          sortBy !== 'createdAt' ||
+          sortDirection !== 'desc'
+            ? () => {
+                setSearch('');
+                setStatus('');
+                setCreatedByUserId('');
+                setValidUntilFrom('');
+                setValidUntilTo('');
+                setSortBy('createdAt');
+                setSortDirection('desc');
+                setPage(1);
+              }
+            : undefined
+        }
+      >
+        <AdminSearchField
+          className="sm:col-span-2"
+          label="Search quotes"
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Search quote, request, or customer"
+          value={search}
+        />
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Filter by status
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setStatus(event.target.value);
               setPage(1);
@@ -134,10 +162,12 @@ function QuoteListContent() {
             ))}
           </select>
         </label>
-        <label>
-          <span className="text-sm">Created by user ID</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Created by user ID
+          </span>
           <input
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setCreatedByUserId(event.target.value.trim());
               setPage(1);
@@ -146,10 +176,12 @@ function QuoteListContent() {
             value={createdByUserId}
           />
         </label>
-        <label>
-          <span className="text-sm">Valid from</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Valid from
+          </span>
           <input
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             type="datetime-local"
             value={validUntilFrom}
             onChange={(event) => {
@@ -158,10 +190,12 @@ function QuoteListContent() {
             }}
           />
         </label>
-        <label>
-          <span className="text-sm">Valid until</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Valid until
+          </span>
           <input
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             type="datetime-local"
             value={validUntilTo}
             onChange={(event) => {
@@ -170,32 +204,40 @@ function QuoteListContent() {
             }}
           />
         </label>
-        <label>
-          <span className="text-sm">Sort by</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Sort by
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as typeof sortBy)}
+            onChange={(event) => {
+              setSortBy(event.target.value as typeof sortBy);
+              setPage(1);
+            }}
           >
             <option value="createdAt">Created date</option>
             <option value="total">Total</option>
             <option value="validUntil">Valid until</option>
           </select>
         </label>
-        <label>
-          <span className="text-sm">Sort direction</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Sort direction
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             value={sortDirection}
-            onChange={(event) =>
-              setSortDirection(event.target.value as typeof sortDirection)
-            }
+            onChange={(event) => {
+              setSortDirection(event.target.value as typeof sortDirection);
+              setPage(1);
+            }}
           >
             <option value="desc">Newest / highest first</option>
             <option value="asc">Oldest / lowest first</option>
           </select>
         </label>
-      </div>
+      </AdminFilterBar>
       {result.isError ? (
         <p role="alert" className="rounded-xl border p-5">
           Quotes could not be loaded.

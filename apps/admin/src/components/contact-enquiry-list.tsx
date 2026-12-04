@@ -7,6 +7,12 @@ import type {
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
+
 const statuses: Array<ContactEnquiryStatusResponse | 'ALL'> = [
   'ALL',
   'NEW',
@@ -52,25 +58,32 @@ export function ContactEnquiryList() {
           outbound email delivery is implied.
         </p>
       </header>
-      <form
-        className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[1fr_12rem_auto]"
+      <AdminFilterBar
+        className="md:grid-cols-[minmax(0,1fr)_12rem_auto]"
+        label="Contact enquiry filters"
+        onReset={
+          search || status !== 'ALL'
+            ? () => {
+                setSearch('');
+                setStatus('ALL');
+              }
+            : undefined
+        }
         onSubmit={(event) => {
           event.preventDefault();
           void load();
         }}
       >
-        <label className="text-sm font-medium">
-          Search
-          <input
-            className="mt-2 min-h-11 w-full rounded-md border bg-background px-3"
-            onChange={(event) => setSearch(event.target.value)}
-            value={search}
-          />
-        </label>
-        <label className="text-sm font-medium">
+        <AdminSearchField
+          label="Search"
+          onChange={setSearch}
+          placeholder="Reference, name, or email"
+          value={search}
+        />
+        <label className="grid gap-1.5 text-sm font-medium">
           Status
           <select
-            className="mt-2 min-h-11 w-full rounded-md border bg-background px-3"
+            className={adminFilterControlClass}
             onChange={(event) => setStatus(event.target.value as typeof status)}
             value={status}
           >
@@ -87,7 +100,7 @@ export function ContactEnquiryList() {
         >
           Apply
         </button>
-      </form>
+      </AdminFilterBar>
       {!data ? (
         <p aria-live="polite">{error ?? 'Loading enquiries…'}</p>
       ) : data.items.length === 0 ? (

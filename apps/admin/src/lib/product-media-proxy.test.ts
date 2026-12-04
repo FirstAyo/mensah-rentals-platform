@@ -9,6 +9,45 @@ beforeEach(() => {
 });
 
 describe('product media BFF', () => {
+  it('sends an authenticated image DELETE as JSON to satisfy the API guard', async () => {
+    const url =
+      'http://localhost:3001/api/catalogue/products/productid/images/imageid';
+    const fetcher = vi.fn(
+      async (_url: string | URL | Request, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        expect(headers.get('origin')).toBe('http://localhost:3001');
+        expect(headers.get('cookie')).toBe('mensah_staff_session=good');
+        expect(headers.get('content-type')).toBe('application/json');
+        expect(init?.body).toBe('{}');
+        return new Response(null, { status: 204 });
+      },
+    );
+    const rejected = await proxyProductMedia(
+      new Request(url, { method: 'DELETE' }),
+      'productid',
+      'imageid',
+      fetcher,
+    );
+    expect(rejected.status).toBe(403);
+    expect(fetcher).not.toHaveBeenCalled();
+    const response = await proxyProductMedia(
+      new Request(url, {
+        method: 'DELETE',
+        headers: {
+          Origin: 'http://localhost:3001',
+          Cookie: 'other=bad; mensah_staff_session=good',
+        },
+      }),
+      'productid',
+      'imageid',
+      fetcher,
+    );
+    expect(response.status).toBe(204);
+    expect(fetcher).toHaveBeenCalledWith(
+      'http://localhost:4000/admin/products/productid/images/imageid',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+  });
   it('rejects foreign origins and non-multipart uploads', async () => {
     const foreign = new Request(
       'http://localhost:3001/api/catalogue/products/id/images',

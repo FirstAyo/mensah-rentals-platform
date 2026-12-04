@@ -11,6 +11,7 @@ import { Plus, Warehouse } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import type { InventoryLifecycleFilter } from '@/lib/inventory-management';
+import { AdminFilterBar, AdminSearchField } from './admin-filter-bar';
 
 function Quantity({ id }: { id: string }) {
   const result = useQuery<AdminInventoryQuantityResponse>({
@@ -204,44 +205,57 @@ function InventoryListBody({
           </button>
         </section>
       ) : null}
-      <input
-        aria-label="Search inventory"
-        className="w-full max-w-md rounded-lg border border-border bg-background px-3 py-2"
-        onChange={(event) => {
-          setSearch(event.target.value);
-          setPage(1);
-        }}
-        placeholder="Search products"
-        value={search}
-      />
-      <div
-        aria-label="Inventory status filter"
-        className="flex flex-wrap gap-2"
-        role="group"
+      <AdminFilterBar
+        label="Inventory filters"
+        className="md:grid-cols-[minmax(0,1fr)_auto]"
+        onReset={
+          search || lifecycle !== 'ACTIVE'
+            ? () => {
+                setSearch('');
+                setLifecycle('ACTIVE');
+                setPage(1);
+              }
+            : undefined
+        }
       >
-        {(['ACTIVE', 'ARCHIVED', 'ALL'] as const).map((value) => (
-          <button
-            aria-pressed={lifecycle === value}
-            className={`min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold ${
-              lifecycle === value
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card'
-            }`}
-            key={value}
-            onClick={() => {
-              setLifecycle(value);
-              setPage(1);
-            }}
-            type="button"
-          >
-            {value === 'ALL'
-              ? 'All inventory'
-              : value === 'ACTIVE'
-                ? 'Active'
-                : 'Archived'}
-          </button>
-        ))}
-      </div>
+        <AdminSearchField
+          label="Search inventory"
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Search products"
+          value={search}
+        />
+        <div
+          aria-label="Inventory status filter"
+          className="flex flex-wrap gap-2"
+          role="group"
+        >
+          {(['ACTIVE', 'ARCHIVED', 'ALL'] as const).map((value) => (
+            <button
+              aria-pressed={lifecycle === value}
+              className={`min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold ${
+                lifecycle === value
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border bg-card'
+              }`}
+              key={value}
+              onClick={() => {
+                setLifecycle(value);
+                setPage(1);
+              }}
+              type="button"
+            >
+              {value === 'ALL'
+                ? 'All inventory'
+                : value === 'ACTIVE'
+                  ? 'Active'
+                  : 'Archived'}
+            </button>
+          ))}
+        </div>
+      </AdminFilterBar>
       <div
         aria-live="polite"
         className="min-h-6 text-sm text-emerald-700 dark:text-emerald-300"

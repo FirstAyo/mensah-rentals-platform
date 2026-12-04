@@ -1,14 +1,16 @@
 'use client';
 
-import { Download, History, Search } from 'lucide-react';
+import { Download, History } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { parseAuditResponse, type AuditResponse } from '@/lib/audit-types';
 import { ReportNavigation } from './report-navigation';
-
-const field =
-  'min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass as field,
+} from './admin-filter-bar';
 
 export function AuditHistory({ canExport }: { canExport: boolean }) {
   const router = useRouter();
@@ -122,27 +124,19 @@ export function AuditHistory({ canExport }: { canExport: boolean }) {
         ) : null}
       </header>
       <ReportNavigation availableReportKeys={[]} canViewAudit />
-      <section
-        aria-label="Audit filters"
-        className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-5"
+      <AdminFilterBar
+        label="Audit filters"
+        className="sm:grid-cols-2 xl:grid-cols-4"
+        onReset={query ? () => router.push('/reports/audit') : undefined}
       >
-        <label className="relative sm:col-span-2">
-          <span className="mb-1 block text-sm font-medium">
-            Search activity
-          </span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-3.5 left-3 h-4 w-4 text-muted-foreground"
-          />
-          <input
-            className={`${field} pl-9`}
-            maxLength={120}
-            onChange={(event) => update('search', event.target.value)}
-            placeholder="Action or reference"
-            type="search"
-            value={searchParams.get('search') ?? ''}
-          />
-        </label>
+        <AdminSearchField
+          className="sm:col-span-2"
+          label="Search activity"
+          maxLength={120}
+          onChange={(value) => update('search', value)}
+          placeholder="Action or reference"
+          value={searchParams.get('search') ?? ''}
+        />
         <label>
           <span className="mb-1 block text-sm font-medium">Domain</span>
           <select
@@ -216,7 +210,7 @@ export function AuditHistory({ canExport }: { canExport: boolean }) {
             value={searchParams.get('actorUserId') ?? ''}
           />
         </label>
-      </section>
+      </AdminFilterBar>
       {error ? (
         <div className="rounded-xl border bg-card p-4" role="alert">
           {error}

@@ -9,6 +9,12 @@ import { Mail, PackageSearch } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
+
 type StatusFilter = CartEnquiryStatusResponse | 'ALL';
 type DeliveryFilter = OutboundEmailStatusResponse | 'ALL';
 
@@ -95,8 +101,29 @@ export function CartEnquiryList() {
         ) : null}
       </header>
 
-      <form
-        className="grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[minmax(12rem,1fr)_12rem_12rem_auto]"
+      <AdminFilterBar
+        className="sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1fr)_12rem_12rem_auto]"
+        label="Cart enquiry filters"
+        onReset={
+          search ||
+          status !== 'ALL' ||
+          deliveryStatus !== 'ALL' ||
+          filters.search ||
+          filters.status !== 'ALL' ||
+          filters.deliveryStatus !== 'ALL'
+            ? () => {
+                setPage(1);
+                setSearch('');
+                setStatus('ALL');
+                setDeliveryStatus('ALL');
+                setFilters({
+                  search: '',
+                  status: 'ALL',
+                  deliveryStatus: 'ALL',
+                });
+              }
+            : undefined
+        }
         onSubmit={(event) => {
           event.preventDefault();
           setPage(1);
@@ -107,19 +134,16 @@ export function CartEnquiryList() {
           });
         }}
       >
-        <label className="text-sm font-medium">
-          Search
-          <input
-            className="mt-2 min-h-11 w-full rounded-md border bg-background px-3"
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Reference, name, email, or company"
-            value={search}
-          />
-        </label>
-        <label className="text-sm font-medium">
+        <AdminSearchField
+          label="Search"
+          onChange={setSearch}
+          placeholder="Reference, name, email, or company"
+          value={search}
+        />
+        <label className="grid gap-1.5 text-sm font-medium">
           Enquiry status
           <select
-            className="mt-2 min-h-11 w-full rounded-md border bg-background px-3"
+            className={adminFilterControlClass}
             onChange={(event) => setStatus(event.target.value as StatusFilter)}
             value={status}
           >
@@ -130,10 +154,10 @@ export function CartEnquiryList() {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium">
+        <label className="grid gap-1.5 text-sm font-medium">
           Email delivery
           <select
-            className="mt-2 min-h-11 w-full rounded-md border bg-background px-3"
+            className={adminFilterControlClass}
             onChange={(event) =>
               setDeliveryStatus(event.target.value as DeliveryFilter)
             }
@@ -152,7 +176,7 @@ export function CartEnquiryList() {
         >
           Apply filters
         </button>
-      </form>
+      </AdminFilterBar>
 
       {loading && !data ? (
         <LoadingState />

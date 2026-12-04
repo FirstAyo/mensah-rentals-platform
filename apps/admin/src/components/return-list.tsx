@@ -4,6 +4,8 @@ import type { AdminRentalReturnListResponse } from '@mensah-rentals/types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { AdminFilterBar, AdminSearchField } from './admin-filter-bar';
+
 export function ReturnList() {
   const [data, setData] = useState<AdminRentalReturnListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,16 +35,18 @@ export function ReturnList() {
           changing historical checkout evidence.
         </p>
       </header>
-      <label className="block max-w-xl text-sm">
-        Search returns
-        <input
-          className="mt-1 w-full rounded-md border bg-background px-3 py-2"
-          type="search"
+      <AdminFilterBar
+        label="Return filters"
+        onReset={search ? () => setSearch('') : undefined}
+      >
+        <AdminSearchField
+          className="max-w-xl"
+          label="Search returns"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={setSearch}
           placeholder="Return, order, or project"
         />
-      </label>
+      </AdminFilterBar>
       {!data ? (
         <p aria-live="polite">{error ?? 'Loading returns...'}</p>
       ) : data.items.length === 0 ? (

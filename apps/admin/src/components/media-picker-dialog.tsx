@@ -1,12 +1,13 @@
 'use client';
 
-import { ImageIcon, Search, Upload, X } from 'lucide-react';
+import { ImageIcon, Upload, X } from 'lucide-react';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 
 import { adminHomepageMediaUrl } from '@/lib/homepage-media-url';
 import { optimizeProductImage } from '@/lib/optimize-product-image';
 import { AccessibleDialog } from './accessible-dialog';
+import { AdminSearchField } from './admin-filter-bar';
 
 export type MediaLibraryItem = {
   id: string;
@@ -353,24 +354,17 @@ export function MediaPickerDialog({
             ))}
           </div>
         ) : null}
-        <label className="relative mt-3 block">
-          <Search
-            aria-hidden="true"
-            className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground"
-          />
-          <span className="sr-only">Search media</span>
-          <input
-            className="h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onChange={(event) => {
-              setItems([]);
-              setSearch(event.target.value);
-            }}
-            placeholder="Search filename, label, or product name"
-            ref={searchRef}
-            type="search"
-            value={search}
-          />
-        </label>
+        <AdminSearchField
+          className="mt-3"
+          label="Search media"
+          onChange={(value) => {
+            setItems([]);
+            setSearch(value);
+          }}
+          placeholder="Search filename, label, or product name"
+          inputRef={searchRef}
+          value={search}
+        />
       </div>
       <div className="space-y-4 p-4 sm:p-5">
         {canUpload ? (

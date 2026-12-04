@@ -20,7 +20,7 @@ async function login(page: Page) {
 }
 
 async function findCategoryRow(page: Page, name: string) {
-  await page.getByRole('textbox', { name: 'Search' }).fill(name);
+  await page.getByRole('searchbox', { name: 'Search categories' }).fill(name);
   const row = page.locator('tbody tr').filter({ hasText: name });
   await expect(row).toHaveCount(1);
   return row;

@@ -521,7 +521,9 @@ test('@staging-workflow-corrections prefills a new quote from product pricing wh
   );
 
   await page.goto('http://localhost:3001/products');
-  await page.getByRole('textbox', { name: 'Search' }).fill(productName!);
+  await page
+    .getByRole('searchbox', { name: 'Search products' })
+    .fill(productName!);
   const row = page.locator('tbody tr').filter({ hasText: productName! });
   await row.getByRole('link', { name: 'Edit' }).click();
   await page

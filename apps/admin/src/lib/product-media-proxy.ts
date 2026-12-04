@@ -72,12 +72,12 @@ export async function proxyProductMedia(
         { status: 415 },
       );
     headers.set('Content-Type', incomingType);
-  } else if (request.method === 'PUT') {
+  } else {
     headers.set('Content-Type', 'application/json');
   }
   try {
     const body =
-      request.method === 'DELETE' ? undefined : await readBoundedBody(request);
+      request.method === 'DELETE' ? '{}' : await readBoundedBody(request);
     if (body === null)
       return Response.json(
         { message: 'Image upload exceeds the allowed request size' },

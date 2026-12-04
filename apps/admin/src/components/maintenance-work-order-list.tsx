@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, Plus, Search, Wrench } from 'lucide-react';
+import { AlertTriangle, Plus, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { MaintenanceNavigation } from './maintenance-navigation';
@@ -14,9 +14,11 @@ import {
   maintenanceDate,
   maintenanceStaffItems,
 } from '@/lib/maintenance-types';
-
-const field =
-  'min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
 
 function badge(status: string) {
   return status === 'CANCELLED'
@@ -119,31 +121,39 @@ export function MaintenanceWorkOrderList({
         ) : null}
       </header>
       <MaintenanceNavigation canViewInspections={canViewInspections} />
-      <section
-        aria-label="Work-order filters"
-        className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-6"
+      <AdminFilterBar
+        className="sm:grid-cols-2 xl:grid-cols-6"
+        label="Work-order filters"
+        onReset={
+          search || status || priority || type || assignment || overdue
+            ? () => {
+                setSearch('');
+                setStatus('');
+                setPriority('');
+                setType('');
+                setAssignment('');
+                setOverdue(false);
+                setPage(1);
+              }
+            : undefined
+        }
       >
-        <label className="relative sm:col-span-2">
-          <span className="sr-only">Search work orders</span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground"
-          />
-          <input
-            className={`${field} pl-9`}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              reset();
-            }}
-            placeholder="Work order, product, SKU or asset"
-            type="search"
-            value={search}
-          />
-        </label>
-        <label>
-          <span className="sr-only">Status</span>
+        <AdminSearchField
+          className="sm:col-span-2"
+          label="Search work orders"
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Work order, product, SKU or asset"
+          value={search}
+        />
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Status
+          </span>
           <select
-            className={field}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setStatus(event.target.value);
               reset();
@@ -166,10 +176,12 @@ export function MaintenanceWorkOrderList({
             ))}
           </select>
         </label>
-        <label>
-          <span className="sr-only">Priority</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Priority
+          </span>
           <select
-            className={field}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setPriority(event.target.value);
               reset();
@@ -184,10 +196,12 @@ export function MaintenanceWorkOrderList({
             ))}
           </select>
         </label>
-        <label>
-          <span className="sr-only">Type</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Type
+          </span>
           <select
-            className={field}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setType(event.target.value);
               reset();
@@ -199,10 +213,12 @@ export function MaintenanceWorkOrderList({
             <option value="PREVENTIVE">Preventive</option>
           </select>
         </label>
-        <label>
-          <span className="sr-only">Assigned staff</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Assigned staff
+          </span>
           <select
-            className={field}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setAssignment(event.target.value);
               reset();
@@ -229,7 +245,7 @@ export function MaintenanceWorkOrderList({
           />{' '}
           Overdue only
         </label>
-      </section>
+      </AdminFilterBar>
       {loading ? (
         <div aria-live="polite" className="rounded-xl border bg-card p-8">
           Loading work orders…

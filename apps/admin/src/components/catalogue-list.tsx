@@ -15,20 +15,30 @@ import {
 import Link from 'next/link';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { AccessibleDialog } from './accessible-dialog';
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
 
 type Row = AdminCategoryResponse | AdminProductResponse;
 
 function TableView({
   canDelete,
   canUpdate,
+  canViewCategories = false,
   resource,
 }: {
   canDelete: boolean;
   canUpdate: boolean;
+  canViewCategories?: boolean;
   resource: 'categories' | 'products';
 }) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [sort, setSort] = useState('');
   const [confirmation, setConfirmation] = useState<{
     action: 'deactivate' | 'delete';
     deletionMode?: 'HARD_DELETE' | 'HISTORICAL_TOMBSTONE';
@@ -141,12 +151,47 @@ function TableView({
     await queryClient.invalidateQueries({ queryKey: [resource] });
     setSubmitting(false);
   }
+  const categoryOptions = useQuery({
+    enabled: resource === 'products' && canViewCategories,
+    queryKey: ['categories', 'filter-options'],
+    queryFn: async ({ signal }) => {
+      const categories: AdminCategoryResponse[] = [];
+      let page = 1;
+      let totalPages: number;
+      do {
+        const response = await fetch(
+          `/api/catalogue/categories?page=${page}&pageSize=100&sortBy=name`,
+          { signal },
+        );
+        if (!response.ok) throw new Error('Could not load categories');
+        const result =
+          (await response.json()) as PaginatedResponse<AdminCategoryResponse>;
+        categories.push(...result.items);
+        totalPages = result.meta.totalPages;
+      } while (++page <= totalPages);
+      return categories;
+    },
+  });
   const query = useQuery<PaginatedResponse<Row>>({
-    queryKey: [resource, page, search],
-    queryFn: async () => {
-      const response = await fetch(
-        `/api/catalogue/${resource}?page=${page}&pageSize=20&search=${encodeURIComponent(search)}`,
-      );
+    queryKey: [resource, page, search.trim(), status, categoryId, sort],
+    queryFn: async ({ signal }) => {
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: '20',
+      });
+      if (search.trim()) params.set('search', search.trim());
+      if (status) params.set('isActive', status);
+      if (categoryId) params.set('categoryId', categoryId);
+      if (sort) {
+        const [sortBy, sortDirection] = sort.split(':');
+        if (sortBy && sortDirection) {
+          params.set('sortBy', sortBy);
+          params.set('sortDirection', sortDirection);
+        }
+      }
+      const response = await fetch(`/api/catalogue/${resource}?${params}`, {
+        signal,
+      });
       if (!response.ok) throw new Error('Unable to load catalogue records.');
       return response.json() as Promise<PaginatedResponse<Row>>;
     },
@@ -264,11 +309,19 @@ function TableView({
     columns,
     getCoreRowModel: getCoreRowModel(),
   });
+  const hasFilters = Boolean(search || status || categoryId || sort);
+  const resetFilters = () => {
+    setSearch('');
+    setStatus('');
+    setCategoryId('');
+    setSort('');
+    setPage(1);
+  };
   return (
     <div>
       <div
         aria-live="polite"
-        className="mb-3 min-h-6 text-sm text-emerald-700 dark:text-emerald-300"
+        className={`text-sm text-emerald-700 dark:text-emerald-300 ${notice ? 'mb-3' : ''}`}
       >
         {notice}
       </div>
@@ -280,19 +333,89 @@ function TableView({
           {mutationError}
         </p>
       ) : null}
-      <label className="sr-only" htmlFor={`${resource}-search`}>
-        Search
-      </label>
-      <input
-        className="mb-4 w-full max-w-sm rounded-lg border border-border bg-background px-3 py-2"
-        id={`${resource}-search`}
-        onChange={(event) => {
-          setSearch(event.target.value);
-          setPage(1);
-        }}
-        placeholder={`Search ${resource}`}
-        value={search}
-      />
+      <div className="mb-4 space-y-3">
+        <AdminFilterBar
+          label={`Search and filter ${resource}`}
+          className="sm:grid-cols-2 xl:grid-cols-4"
+          onReset={hasFilters ? resetFilters : undefined}
+        >
+          <AdminSearchField
+            id={`${resource}-search`}
+            label={`Search ${resource}`}
+            maxLength={100}
+            value={search}
+            placeholder="Name or slug"
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+          />
+          {resource === 'products' && canViewCategories ? (
+            <label>
+              <span className="mb-1.5 block text-sm font-medium">Category</span>
+              <select
+                className={adminFilterControlClass}
+                value={categoryId}
+                disabled={categoryOptions.isPending || categoryOptions.isError}
+                onChange={(event) => {
+                  setCategoryId(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">
+                  {categoryOptions.isPending
+                    ? 'Loading categories…'
+                    : categoryOptions.isError
+                      ? 'Categories unavailable'
+                      : 'All categories'}
+                </option>
+                {categoryOptions.data?.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <label>
+            <span className="mb-1.5 block text-sm font-medium">Status</span>
+            <select
+              className={adminFilterControlClass}
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">All statuses</option>
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </select>
+          </label>
+          <label>
+            <span className="mb-1.5 block text-sm font-medium">Sort by</span>
+            <select
+              className={adminFilterControlClass}
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Default order</option>
+              <option value="name:asc">Name A–Z</option>
+              <option value="name:desc">Name Z–A</option>
+              <option value="createdAt:desc">Recently added</option>
+              <option value="updatedAt:desc">Recently updated</option>
+            </select>
+          </label>
+        </AdminFilterBar>
+        {query.data ? (
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {query.data.meta.total} matching {resource}
+          </p>
+        ) : null}
+      </div>
       {query.isLoading ? (
         <div className="rounded-xl border border-border p-8 text-muted-foreground">
           Loading {resource}…
@@ -306,7 +429,16 @@ function TableView({
         </div>
       ) : table.getRowModel().rows.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground">
-          No {resource} match this view.
+          <p>No {resource} match this view.</p>
+          {hasFilters ? (
+            <button
+              className="mt-3 rounded-md px-3 py-2 font-semibold text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={resetFilters}
+              type="button"
+            >
+              Reset filters
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
@@ -493,6 +625,7 @@ export function CatalogueList(props: {
   canCreate: boolean;
   canDelete: boolean;
   canUpdate: boolean;
+  canViewCategories?: boolean;
   resource: 'categories' | 'products';
   title: string;
 }) {

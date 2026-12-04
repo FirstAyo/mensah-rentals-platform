@@ -7,6 +7,11 @@ import type {
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
 
 const cad = new Intl.NumberFormat('en-CA', {
   style: 'currency',
@@ -160,23 +165,52 @@ function RentalOrderListContent({
         </p>
       </header>
 
-      <div className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-2 xl:grid-cols-4">
-        <label>
-          <span className="sr-only">Search rental orders</span>
-          <input
-            className="w-full rounded-lg border bg-background px-3 py-2"
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Search order, quote, request, or customer"
-            value={search}
-          />
-        </label>
-        <label>
-          <span className="sr-only">Filter by assignment</span>
+      <AdminFilterBar
+        className="sm:grid-cols-2 xl:grid-cols-4"
+        label="Rental order filters"
+        onReset={
+          search ||
+          status ||
+          reservationStatus ||
+          fulfillmentMethod ||
+          fulfillmentStatus ||
+          assignment !== 'ALL' ||
+          rentalStartFrom ||
+          rentalStartTo ||
+          sortBy !== 'confirmedAt' ||
+          sortDirection !== 'desc'
+            ? () => {
+                setSearch('');
+                setStatus('');
+                setReservationStatus('');
+                setFulfillmentMethod('');
+                setFulfillmentStatus('');
+                setAssignment('ALL');
+                setRentalStartFrom('');
+                setRentalStartTo('');
+                setSortBy('confirmedAt');
+                setSortDirection('desc');
+                setPage(1);
+              }
+            : undefined
+        }
+      >
+        <AdminSearchField
+          className="sm:col-span-2"
+          label="Search rental orders"
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Search order, quote, request, or customer"
+          value={search}
+        />
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Filter by assignment
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setAssignment(event.target.value);
               setPage(1);
@@ -189,10 +223,12 @@ function RentalOrderListContent({
           </select>
         </label>
         {canViewReservations ? (
-          <label>
-            <span className="sr-only">Filter by reservation status</span>
+          <label className="min-w-0 space-y-1.5">
+            <span className="block text-sm font-medium text-foreground">
+              Filter by reservation status
+            </span>
             <select
-              className="w-full rounded-lg border bg-background px-3 py-2"
+              className={adminFilterControlClass}
               onChange={(event) => {
                 setReservationStatus(event.target.value);
                 setPage(1);
@@ -210,10 +246,12 @@ function RentalOrderListContent({
             </select>
           </label>
         ) : null}
-        <label>
-          <span className="sr-only">Filter by fulfillment method</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Filter by fulfillment method
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setFulfillmentMethod(event.target.value);
               setPage(1);
@@ -226,10 +264,12 @@ function RentalOrderListContent({
             <option value="DELIVERY_AND_SETUP">Delivery and setup</option>
           </select>
         </label>
-        <label>
-          <span className="sr-only">Filter by fulfilment status</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Filter by fulfilment status
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setFulfillmentStatus(event.target.value);
               setPage(1);
@@ -244,12 +284,12 @@ function RentalOrderListContent({
             <option value="CHECKED_OUT">Checked out</option>
           </select>
         </label>
-        <label>
-          <span className="text-sm text-muted-foreground">
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
             Rental start from
           </span>
           <input
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setRentalStartFrom(event.target.value);
               setPage(1);
@@ -258,10 +298,12 @@ function RentalOrderListContent({
             value={rentalStartFrom}
           />
         </label>
-        <label>
-          <span className="text-sm text-muted-foreground">Rental start to</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Rental start to
+          </span>
           <input
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setRentalStartTo(event.target.value);
               setPage(1);
@@ -270,10 +312,12 @@ function RentalOrderListContent({
             value={rentalStartTo}
           />
         </label>
-        <label>
-          <span className="sr-only">Filter rental orders by status</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Filter rental orders by status
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setStatus(event.target.value);
               setPage(1);
@@ -284,10 +328,12 @@ function RentalOrderListContent({
             <option value="CONFIRMED">Confirmed</option>
           </select>
         </label>
-        <label>
-          <span className="sr-only">Sort rental orders by</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Sort rental orders by
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setSortBy(event.target.value as typeof sortBy);
               setPage(1);
@@ -299,10 +345,12 @@ function RentalOrderListContent({
             <option value="total">Total</option>
           </select>
         </label>
-        <label>
-          <span className="sr-only">Sort rental order direction</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Sort rental order direction
+          </span>
           <select
-            className="w-full rounded-lg border bg-background px-3 py-2"
+            className={adminFilterControlClass}
             onChange={(event) => {
               setSortDirection(event.target.value as typeof sortDirection);
               setPage(1);
@@ -313,7 +361,7 @@ function RentalOrderListContent({
             <option value="asc">Oldest or lowest first</option>
           </select>
         </label>
-      </div>
+      </AdminFilterBar>
 
       {result.isError ? (
         <p role="alert" className="rounded-xl border p-5">

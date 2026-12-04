@@ -11,12 +11,14 @@ import {
   getCoreRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { ClipboardList, Search } from 'lucide-react';
+import { ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-
-const field =
-  'rounded-lg border border-border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
 
 function statusBadge(status: string) {
   return status === 'UNDER_REVIEW'
@@ -175,31 +177,44 @@ function QueueBody() {
         </p>
       </header>
 
-      <section
-        aria-label="Rental request filters"
-        className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 xl:grid-cols-6"
+      <AdminFilterBar
+        className="sm:grid-cols-2 xl:grid-cols-6"
+        label="Rental request filters"
+        onReset={
+          search ||
+          status ||
+          assignment ||
+          fulfillmentMethod ||
+          sortBy !== 'submittedAt' ||
+          sortDirection !== 'desc'
+            ? () => {
+                setSearch('');
+                setStatus('');
+                setAssignment('');
+                setFulfillmentMethod('');
+                setSortBy('submittedAt');
+                setSortDirection('desc');
+                setPage(1);
+              }
+            : undefined
+        }
       >
-        <label className="relative sm:col-span-2 xl:col-span-2">
-          <span className="sr-only">Search requests</span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground"
-          />
-          <input
-            className={`${field} w-full pl-9`}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              resetPage();
-            }}
-            placeholder="Reference, customer, email or phone"
-            type="search"
-            value={search}
-          />
-        </label>
-        <label>
-          <span className="sr-only">Status</span>
+        <AdminSearchField
+          className="sm:col-span-2"
+          label="Search requests"
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Reference, customer, email or phone"
+          value={search}
+        />
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Status
+          </span>
           <select
-            className={`${field} w-full`}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setStatus(event.target.value);
               resetPage();
@@ -214,10 +229,12 @@ function QueueBody() {
             <option value="REJECTED">Rejected</option>
           </select>
         </label>
-        <label>
-          <span className="sr-only">Assignment</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Assignment
+          </span>
           <select
-            className={`${field} w-full`}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setAssignment(event.target.value);
               resetPage();
@@ -230,10 +247,12 @@ function QueueBody() {
             <option value="MINE">Assigned to me</option>
           </select>
         </label>
-        <label>
-          <span className="sr-only">Fulfillment method</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Fulfillment method
+          </span>
           <select
-            className={`${field} w-full`}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setFulfillmentMethod(event.target.value);
               resetPage();
@@ -246,10 +265,12 @@ function QueueBody() {
             <option value="DELIVERY_AND_SETUP">Delivery and setup</option>
           </select>
         </label>
-        <label>
-          <span className="sr-only">Sort requests</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Sort requests
+          </span>
           <select
-            className={`${field} w-full`}
+            className={adminFilterControlClass}
             onChange={(event) => {
               const [nextSort, nextDirection] = event.target.value.split(':');
               setSortBy(nextSort!);
@@ -265,7 +286,7 @@ function QueueBody() {
             <option value="updatedAt:desc">Recent activity</option>
           </select>
         </label>
-      </section>
+      </AdminFilterBar>
 
       {queue.isLoading ? (
         <div

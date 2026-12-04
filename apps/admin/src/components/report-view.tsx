@@ -12,9 +12,11 @@ import {
   type ReportResponse,
 } from '@/lib/reporting-types';
 import { ReportNavigation } from './report-navigation';
-
-const field =
-  'min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass as field,
+} from './admin-filter-bar';
 
 const presets = [
   ['TODAY', 'Today'],
@@ -262,220 +264,208 @@ export function ReportView({
         availableReportKeys={availableReportKeys}
         canViewAudit={canViewAudit}
       />
-      <section
-        aria-labelledby="report-filters"
-        className="rounded-xl border border-border bg-card p-4"
+      <AdminFilterBar
+        label="Report period"
+        className="sm:grid-cols-2 xl:grid-cols-4"
+        onReset={searchParams.size ? () => router.push(pathname) : undefined}
       >
-        <h2 className="font-semibold" id="report-filters">
-          Report period
-        </h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <label>
-            <span className="mb-1 block text-sm font-medium">Date preset</span>
-            <select
-              className={field}
-              onChange={(event) => update({ preset: event.target.value })}
-              value={preset}
-            >
-              {presets.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          {preset === 'CUSTOM' ? (
-            <>
-              <label>
-                <span className="mb-1 block text-sm font-medium">
-                  Start date
-                </span>
-                <input
-                  className={field}
-                  max={endDate || undefined}
-                  onChange={(event) =>
-                    update({ startDate: event.target.value })
-                  }
-                  type="date"
-                  value={startDate}
-                />
-              </label>
-              <label>
-                <span className="mb-1 block text-sm font-medium">End date</span>
-                <input
-                  className={field}
-                  min={startDate || undefined}
-                  onChange={(event) => update({ endDate: event.target.value })}
-                  type="date"
-                  value={endDate}
-                />
-              </label>
-            </>
-          ) : null}
-          {reportKey !== 'overview' ? (
+        <label>
+          <span className="mb-1 block text-sm font-medium">Date preset</span>
+          <select
+            className={field}
+            onChange={(event) => update({ preset: event.target.value })}
+            value={preset}
+          >
+            {presets.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {preset === 'CUSTOM' ? (
+          <>
             <label>
-              <span className="mb-1 block text-sm font-medium">Search</span>
+              <span className="mb-1 block text-sm font-medium">Start date</span>
               <input
                 className={field}
-                maxLength={120}
-                onChange={(event) => update({ search: event.target.value })}
-                placeholder="Reference, customer or item"
-                type="search"
-                value={searchParams.get('search') ?? ''}
+                max={endDate || undefined}
+                onChange={(event) => update({ startDate: event.target.value })}
+                type="date"
+                value={startDate}
               />
             </label>
-          ) : null}
-          {reportKey === 'rental-requests' ? (
+            <label>
+              <span className="mb-1 block text-sm font-medium">End date</span>
+              <input
+                className={field}
+                min={startDate || undefined}
+                onChange={(event) => update({ endDate: event.target.value })}
+                type="date"
+                value={endDate}
+              />
+            </label>
+          </>
+        ) : null}
+        {reportKey !== 'overview' ? (
+          <AdminSearchField
+            label="Search"
+            maxLength={120}
+            onChange={(value) => update({ search: value })}
+            placeholder="Reference, customer or item"
+            value={searchParams.get('search') ?? ''}
+          />
+        ) : null}
+        {reportKey === 'rental-requests' ? (
+          <ReportSelect
+            label="Request status"
+            onChange={(value) => update({ status: value })}
+            options={[
+              'SUBMITTED',
+              'RE_REVIEW_REQUIRED',
+              'UNDER_REVIEW',
+              'APPROVED',
+              'PARTIALLY_APPROVED',
+              'REJECTED',
+            ]}
+            value={searchParams.get('status') ?? ''}
+          />
+        ) : null}
+        {reportKey === 'quotes-orders' ? (
+          <>
             <ReportSelect
-              label="Request status"
+              label="Record type"
+              onChange={(value) => update({ recordType: value })}
+              options={['ALL', 'QUOTE', 'ORDER']}
+              value={searchParams.get('recordType') ?? 'ALL'}
+            />
+            <ReportSelect
+              label="Quote status"
+              onChange={(value) => update({ quoteStatus: value })}
+              options={[
+                'DRAFT',
+                'SENT',
+                'VIEWED',
+                'ACCEPTED',
+                'REJECTED',
+                'EXPIRED',
+                'SUPERSEDED',
+              ]}
+              value={searchParams.get('quoteStatus') ?? ''}
+            />
+          </>
+        ) : null}
+        {reportKey === 'rentals-returns' ? (
+          <>
+            <ReportSelect
+              label="Record type"
+              onChange={(value) => update({ recordType: value })}
+              options={['ALL', 'ACTIVE_RENTAL', 'RETURN']}
+              value={searchParams.get('recordType') ?? 'ALL'}
+            />
+            <ReportSelect
+              label="Overdue"
+              onChange={(value) => update({ overdue: value })}
+              options={['true', 'false']}
+              value={searchParams.get('overdue') ?? ''}
+            />
+          </>
+        ) : null}
+        {reportKey === 'inventory' ? (
+          <>
+            <ReportSelect
+              label="Tracking mode"
+              onChange={(value) => update({ trackingMode: value })}
+              options={['BULK', 'SERIALIZED']}
+              value={searchParams.get('trackingMode') ?? ''}
+            />
+            <ReportSelect
+              label="Movement action"
+              onChange={(value) => update({ action: value })}
+              options={[
+                'INITIAL_STOCK',
+                'MANUAL_ADJUSTMENT',
+                'ASSET_CREATED',
+                'STOCK_ADDED',
+                'STOCK_REDUCED',
+                'CHECKOUT',
+                'RETURN_TO_RENTABLE',
+                'RETURN_TO_DAMAGED',
+                'RETURN_TO_MAINTENANCE',
+                'MARK_MISSING',
+                'RECOVER_MISSING_TO_RENTABLE',
+                'RECOVER_MISSING_TO_DAMAGED',
+                'RECOVER_MISSING_TO_MAINTENANCE',
+                'REPAIR_COMPLETE',
+                'WRITE_OFF',
+                'ENTER_MAINTENANCE',
+                'MAINTENANCE_RETURN_TO_SERVICE',
+                'MAINTENANCE_REMAINS_DAMAGED',
+                'MAINTENANCE_CANCELLED_RELEASE',
+              ]}
+              value={searchParams.get('action') ?? ''}
+            />
+            <ReportTextFilter
+              label="Product ID"
+              onChange={(value) => update({ productId: value })}
+              value={searchParams.get('productId') ?? ''}
+            />
+            <ReportTextFilter
+              label="Category ID"
+              onChange={(value) => update({ categoryId: value })}
+              value={searchParams.get('categoryId') ?? ''}
+            />
+          </>
+        ) : null}
+        {reportKey === 'maintenance' ? (
+          <>
+            <ReportSelect
+              label="Record type"
+              onChange={(value) => update({ recordType: value })}
+              options={['ALL', 'WORK_ORDER', 'INSPECTION']}
+              value={searchParams.get('recordType') ?? 'ALL'}
+            />
+            <ReportSelect
+              label="Status"
               onChange={(value) => update({ status: value })}
               options={[
-                'SUBMITTED',
-                'RE_REVIEW_REQUIRED',
-                'UNDER_REVIEW',
-                'APPROVED',
-                'PARTIALLY_APPROVED',
-                'REJECTED',
+                'OPEN',
+                'ASSIGNED',
+                'IN_PROGRESS',
+                'WAITING_FOR_PARTS',
+                'READY_FOR_INSPECTION',
+                'COMPLETED',
+                'CANCELLED',
+                'SCHEDULED',
+                'PASSED',
+                'FAILED',
               ]}
               value={searchParams.get('status') ?? ''}
             />
-          ) : null}
-          {reportKey === 'quotes-orders' ? (
-            <>
-              <ReportSelect
-                label="Record type"
-                onChange={(value) => update({ recordType: value })}
-                options={['ALL', 'QUOTE', 'ORDER']}
-                value={searchParams.get('recordType') ?? 'ALL'}
-              />
-              <ReportSelect
-                label="Quote status"
-                onChange={(value) => update({ quoteStatus: value })}
-                options={[
-                  'DRAFT',
-                  'SENT',
-                  'VIEWED',
-                  'ACCEPTED',
-                  'REJECTED',
-                  'EXPIRED',
-                  'SUPERSEDED',
-                ]}
-                value={searchParams.get('quoteStatus') ?? ''}
-              />
-            </>
-          ) : null}
-          {reportKey === 'rentals-returns' ? (
-            <>
-              <ReportSelect
-                label="Record type"
-                onChange={(value) => update({ recordType: value })}
-                options={['ALL', 'ACTIVE_RENTAL', 'RETURN']}
-                value={searchParams.get('recordType') ?? 'ALL'}
-              />
-              <ReportSelect
-                label="Overdue"
-                onChange={(value) => update({ overdue: value })}
-                options={['true', 'false']}
-                value={searchParams.get('overdue') ?? ''}
-              />
-            </>
-          ) : null}
-          {reportKey === 'inventory' ? (
-            <>
-              <ReportSelect
-                label="Tracking mode"
-                onChange={(value) => update({ trackingMode: value })}
-                options={['BULK', 'SERIALIZED']}
-                value={searchParams.get('trackingMode') ?? ''}
-              />
-              <ReportSelect
-                label="Movement action"
-                onChange={(value) => update({ action: value })}
-                options={[
-                  'INITIAL_STOCK',
-                  'MANUAL_ADJUSTMENT',
-                  'ASSET_CREATED',
-                  'STOCK_ADDED',
-                  'STOCK_REDUCED',
-                  'CHECKOUT',
-                  'RETURN_TO_RENTABLE',
-                  'RETURN_TO_DAMAGED',
-                  'RETURN_TO_MAINTENANCE',
-                  'MARK_MISSING',
-                  'RECOVER_MISSING_TO_RENTABLE',
-                  'RECOVER_MISSING_TO_DAMAGED',
-                  'RECOVER_MISSING_TO_MAINTENANCE',
-                  'REPAIR_COMPLETE',
-                  'WRITE_OFF',
-                  'ENTER_MAINTENANCE',
-                  'MAINTENANCE_RETURN_TO_SERVICE',
-                  'MAINTENANCE_REMAINS_DAMAGED',
-                  'MAINTENANCE_CANCELLED_RELEASE',
-                ]}
-                value={searchParams.get('action') ?? ''}
-              />
-              <ReportTextFilter
-                label="Product ID"
-                onChange={(value) => update({ productId: value })}
-                value={searchParams.get('productId') ?? ''}
-              />
-              <ReportTextFilter
-                label="Category ID"
-                onChange={(value) => update({ categoryId: value })}
-                value={searchParams.get('categoryId') ?? ''}
-              />
-            </>
-          ) : null}
-          {reportKey === 'maintenance' ? (
-            <>
-              <ReportSelect
-                label="Record type"
-                onChange={(value) => update({ recordType: value })}
-                options={['ALL', 'WORK_ORDER', 'INSPECTION']}
-                value={searchParams.get('recordType') ?? 'ALL'}
-              />
-              <ReportSelect
-                label="Status"
-                onChange={(value) => update({ status: value })}
-                options={[
-                  'OPEN',
-                  'ASSIGNED',
-                  'IN_PROGRESS',
-                  'WAITING_FOR_PARTS',
-                  'READY_FOR_INSPECTION',
-                  'COMPLETED',
-                  'CANCELLED',
-                  'SCHEDULED',
-                  'PASSED',
-                  'FAILED',
-                ]}
-                value={searchParams.get('status') ?? ''}
-              />
-              <ReportSelect
-                label="Priority"
-                onChange={(value) => update({ priority: value })}
-                options={['LOW', 'NORMAL', 'HIGH', 'URGENT']}
-                value={searchParams.get('priority') ?? ''}
-              />
-            </>
-          ) : null}
-          <button
-            className="mt-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 py-2 font-semibold"
-            disabled={loading}
-            onClick={() => void load()}
-            type="button"
-          >
-            <RefreshCw aria-hidden="true" className="h-4 w-4" /> Refresh
-          </button>
-        </div>
+            <ReportSelect
+              label="Priority"
+              onChange={(value) => update({ priority: value })}
+              options={['LOW', 'NORMAL', 'HIGH', 'URGENT']}
+              value={searchParams.get('priority') ?? ''}
+            />
+          </>
+        ) : null}
+        <button
+          className="mt-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 py-2 font-semibold"
+          disabled={loading}
+          onClick={() => void load()}
+          type="button"
+        >
+          <RefreshCw aria-hidden="true" className="h-4 w-4" /> Refresh
+        </button>
         {data ? (
-          <p className="mt-3 text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground sm:col-span-2 xl:col-span-4">
             {data.range.label ??
               `${data.range.startDate} to ${data.range.endDate}`}{' '}
             · {data.range.timeZone}
           </p>
         ) : null}
-      </section>
+      </AdminFilterBar>
       {reportKey === 'quotes-orders' ? (
         <p className="rounded-xl border border-border bg-muted/50 p-4 text-sm">
           <strong>Commercial values are not revenue.</strong> Quoted,

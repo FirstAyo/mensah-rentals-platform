@@ -3,6 +3,8 @@ import type { AdminActiveRentalListResponse } from '@mensah-rentals/types';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
+import { AdminFilterBar, AdminSearchField } from './admin-filter-bar';
+
 export function ActiveRentalList() {
   const [data, setData] = useState<AdminActiveRentalListResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,14 +42,18 @@ export function ActiveRentalList() {
           workflow.
         </p>
       </header>
-      <label className="block max-w-xl text-sm font-medium">
-        Search orders, customers, or projects
-        <input
-          className="mt-1 min-h-11 w-full rounded-lg border bg-background px-3"
-          onChange={(event) => setSearch(event.target.value)}
+      <AdminFilterBar
+        label="Active rental filters"
+        onReset={search ? () => setSearch('') : undefined}
+      >
+        <AdminSearchField
+          className="max-w-xl"
+          label="Search orders, customers, or projects"
+          onChange={setSearch}
+          placeholder="Order number, customer, or project"
           value={search}
         />
-      </label>
+      </AdminFilterBar>
       {error ? <p role="alert">{error}</p> : null}
       {!data ? (
         <p aria-live="polite">Loading active rentals...</p>

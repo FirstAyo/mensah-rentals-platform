@@ -1,6 +1,6 @@
 'use client';
 
-import { AlertTriangle, ClipboardCheck, Plus, Search } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type {
@@ -14,9 +14,11 @@ import {
   maintenanceStaffItems,
 } from '@/lib/maintenance-types';
 import { MaintenanceNavigation } from './maintenance-navigation';
-
-const field =
-  'min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring';
+import {
+  AdminFilterBar,
+  AdminSearchField,
+  adminFilterControlClass,
+} from './admin-filter-bar';
 
 export function InspectionList({ canCreate }: { canCreate: boolean }) {
   const [page, setPage] = useState(1);
@@ -98,31 +100,38 @@ export function InspectionList({ canCreate }: { canCreate: boolean }) {
         ) : null}
       </header>
       <MaintenanceNavigation canViewInspections />
-      <section
-        aria-label="Inspection filters"
-        className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2 xl:grid-cols-6"
+      <AdminFilterBar
+        className="sm:grid-cols-2 xl:grid-cols-6"
+        label="Inspection filters"
+        onReset={
+          search || status || type || assignedToUserId || overdue
+            ? () => {
+                setSearch('');
+                setStatus('');
+                setType('');
+                setAssignedToUserId('');
+                setOverdue(false);
+                setPage(1);
+              }
+            : undefined
+        }
       >
-        <label className="relative sm:col-span-2">
-          <span className="sr-only">Search inspections</span>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground"
-          />
-          <input
-            className={`${field} pl-9`}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              reset();
-            }}
-            placeholder="Inspection, equipment or asset"
-            type="search"
-            value={search}
-          />
-        </label>
-        <label>
-          <span className="sr-only">Status</span>
+        <AdminSearchField
+          className="sm:col-span-2"
+          label="Search inspections"
+          onChange={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          placeholder="Inspection, equipment or asset"
+          value={search}
+        />
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Status
+          </span>
           <select
-            className={field}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setStatus(event.target.value);
               reset();
@@ -139,10 +148,12 @@ export function InspectionList({ canCreate }: { canCreate: boolean }) {
             )}
           </select>
         </label>
-        <label>
-          <span className="sr-only">Type</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Type
+          </span>
           <select
-            className={field}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setType(event.target.value);
               reset();
@@ -154,10 +165,12 @@ export function InspectionList({ canCreate }: { canCreate: boolean }) {
             <option value="POST_MAINTENANCE">Post-maintenance</option>
           </select>
         </label>
-        <label>
-          <span className="sr-only">Assigned staff</span>
+        <label className="min-w-0 space-y-1.5">
+          <span className="block text-sm font-medium text-foreground">
+            Assigned staff
+          </span>
           <select
-            className={field}
+            className={adminFilterControlClass}
             onChange={(event) => {
               setAssignedToUserId(event.target.value);
               reset();
@@ -184,7 +197,7 @@ export function InspectionList({ canCreate }: { canCreate: boolean }) {
           />{' '}
           Overdue only
         </label>
-      </section>
+      </AdminFilterBar>
       {loading ? (
         <p className="rounded-xl border bg-card p-8" aria-live="polite">
           Loading inspections…
