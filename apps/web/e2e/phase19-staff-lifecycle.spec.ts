@@ -25,6 +25,57 @@ const isolated = guardedDatabase();
 // Do not write passwords or single-use setup links into diagnostics.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
+test('@staff-lifecycle password visibility is independent, reversible and does not submit', async ({
+  page,
+}) => {
+  const sample = 'Disposable-test-password';
+  const origin = `http://localhost:${Number(process.env.PASSWORD_UI_TEST_PORT ?? 3001)}`;
+  const submissions: string[] = [];
+  await page.route('**/api/auth/**', async (route) => {
+    if (route.request().method() === 'POST') {
+      submissions.push(route.request().url());
+      await route.fulfill({ status: 400 });
+    } else {
+      await route.continue();
+    }
+  });
+
+  // Wait for client hydration before exercising keyboard and click handlers.
+  await page.goto(`${origin}/login`, { waitUntil: 'networkidle' });
+  const loginPassword = page.getByLabel('Password', { exact: true });
+  await loginPassword.fill(sample);
+  await expect(loginPassword).toHaveAttribute('type', 'password');
+  const loginToggle = page.getByRole('button', { name: 'Show password' });
+  await loginToggle.focus();
+  await loginToggle.press('Space');
+  await expect(loginPassword).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(loginPassword).toHaveAttribute('type', 'password');
+  await expect(loginPassword).toHaveValue(sample);
+
+  await page.goto(`${origin}/staff-setup`, { waitUntil: 'networkidle' });
+  const password = page.getByLabel('New password', { exact: true });
+  const confirmation = page.getByLabel('Confirm password', { exact: true });
+  await password.fill(sample);
+  await confirmation.fill(sample);
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(confirmation).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show new password' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(confirmation).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show confirm password' }).click();
+  await expect(confirmation).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide new password' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+  await expect(confirmation).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide confirm password' }).click();
+  await expect(confirmation).toHaveAttribute('type', 'password');
+  await expect(password).toHaveValue(sample);
+  await expect(confirmation).toHaveValue(sample);
+  await expect(page.locator('form').getByRole('alert')).toHaveCount(0);
+  expect(submissions).toEqual([]);
+});
+
 function required(name: string) {
   const value = process.env[name];
   if (!value) throw new Error(`The guarded staff E2E needs ${name}.`);

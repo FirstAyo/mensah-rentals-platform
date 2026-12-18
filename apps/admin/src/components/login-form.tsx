@@ -10,6 +10,7 @@ import { LockKeyhole } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { PasswordInput } from './password-input';
 
 const GENERIC_LOGIN_ERROR = 'Unable to sign in with those credentials.';
 
@@ -72,13 +73,13 @@ export function LoginForm() {
         <label className="mb-2 block text-sm font-medium" htmlFor="password">
           Password
         </label>
-        <input
+        <PasswordInput
+          label="Password"
           aria-describedby={errors.password ? 'password-error' : undefined}
           aria-invalid={Boolean(errors.password)}
           autoComplete="current-password"
           className="w-full rounded-xl border border-border bg-background px-4 py-3 text-foreground outline-none transition focus:ring-2 focus:ring-ring"
           id="password"
-          type="password"
           {...register('password')}
         />
         {errors.password ? (

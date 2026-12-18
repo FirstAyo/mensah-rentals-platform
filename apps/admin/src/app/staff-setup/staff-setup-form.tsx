@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { PasswordInput } from '../../components/password-input';
 
 export function StaffSetupForm() {
   const token = useRef<string | null>(null);
@@ -84,33 +85,45 @@ export function StaffSetupForm() {
       </div>
     );
   const input =
-    'mt-1 w-full rounded-lg border border-border bg-background px-3 py-2';
+    'min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring';
   return (
     <form onSubmit={submit} className="mt-6 space-y-4" aria-busy={busy}>
-      <label className="block text-sm font-medium">
-        New password
-        <input
+      <div>
+        <label
+          className="mb-1 block text-sm font-medium"
+          htmlFor="setup-password"
+        >
+          New password
+        </label>
+        <PasswordInput
           className={input}
-          type="password"
+          id="setup-password"
+          label="New password"
           minLength={12}
           maxLength={128}
           required
           autoComplete="new-password"
           name="password"
         />
-      </label>
-      <label className="block text-sm font-medium">
-        Confirm password
-        <input
+      </div>
+      <div>
+        <label
+          className="mb-1 block text-sm font-medium"
+          htmlFor="setup-confirm"
+        >
+          Confirm password
+        </label>
+        <PasswordInput
           className={input}
-          type="password"
+          id="setup-confirm"
+          label="Confirm password"
           minLength={12}
           maxLength={128}
           required
           autoComplete="new-password"
           name="confirm"
         />
-      </label>
+      </div>
       {error && (
         <p role="alert" className="text-sm">
           {error}
