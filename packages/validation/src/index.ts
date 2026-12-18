@@ -234,6 +234,16 @@ export const apiEnvironmentSchema = z
       .default('info@mensahrentals.com'),
     SMTP_ENABLED: environmentBoolean.default('false'),
     SMTP_HOST: optionalEnvironmentString,
+    SMTP_EHLO_NAME: optionalEnvironmentString.pipe(
+      z
+        .string()
+        .max(253)
+        .regex(
+          /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i,
+          'Use a fully qualified hostname for the SMTP client.',
+        )
+        .optional(),
+    ),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
     SMTP_SECURE: environmentBoolean.default('false'),
     SMTP_USER: optionalEnvironmentString,

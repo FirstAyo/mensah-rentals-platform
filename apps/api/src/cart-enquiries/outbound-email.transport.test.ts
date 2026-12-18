@@ -27,6 +27,7 @@ describe('SMTP outbound email transport', () => {
       SMTP_FROM_EMAIL: 'info@mensahrentals.com',
       SMTP_FROM_NAME: 'Mensah Rentals',
       SMTP_HOST: 'mail.mensahrentals.com',
+      SMTP_EHLO_NAME: 'app.example.test',
       SMTP_PASSWORD: 'test-only-password',
       SMTP_PORT: 587,
       SMTP_SECURE: false,
@@ -38,6 +39,7 @@ describe('SMTP outbound email transport', () => {
     expect(mail.createTransport).toHaveBeenCalledWith(
       expect.objectContaining({
         host: 'mail.mensahrentals.com',
+        name: 'app.example.test',
         port: 587,
         requireTLS: true,
         secure: false,
@@ -60,5 +62,14 @@ describe('SMTP outbound email transport', () => {
       text: 'Safe test body',
       to: 'company@example.test',
     });
+  });
+
+  it('preserves the transport default when no EHLO name is configured', () => {
+    new SmtpOutboundEmailTransport(
+      new ConfigService<ApiEnvironment, true>({
+        SMTP_SECURE: true,
+      } as ApiEnvironment),
+    );
+    expect(mail.createTransport.mock.calls[0]?.[0]).not.toHaveProperty('name');
   });
 });

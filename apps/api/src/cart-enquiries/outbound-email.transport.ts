@@ -54,11 +54,13 @@ export class SmtpOutboundEmailTransport implements OutboundEmailTransport {
     private readonly config: ConfigService<ApiEnvironment, true>,
   ) {
     const secure = config.get('SMTP_SECURE', { infer: true });
+    const ehloName = config.get('SMTP_EHLO_NAME', { infer: true });
     this.from = {
       address: config.get('SMTP_FROM_EMAIL', { infer: true }),
       name: config.get('SMTP_FROM_NAME', { infer: true }),
     };
     this.mailer = nodemailer.createTransport({
+      ...(ehloName ? { name: ehloName } : {}),
       auth: {
         pass: config.get('SMTP_PASSWORD', { infer: true }),
         user: config.get('SMTP_USER', { infer: true }),

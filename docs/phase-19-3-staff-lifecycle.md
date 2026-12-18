@@ -32,6 +32,9 @@ the transaction; on a delivery failure, the pending invitation can be resent
 or recovery can be reissued after its cooldown. A mail provider accepting the
 message does not prove inbox delivery. Automated tests never send external staff
 setup email. Production and staging require SMTP configured before issuance.
+If the mail provider requires a qualified EHLO/HELO greeting, set
+`SMTP_EHLO_NAME` to the sending VPS hostname. Keep `SMTP_HOST` pointed at the
+mail provider. This greeting applies to both staff setup and cart enquiry mail.
 
 For local testing with the API using `NODE_ENV=development`, local platform
 environment, a loopback `ADMIN_ORIGIN`, and SMTP disabled, authorized operators

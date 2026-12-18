@@ -147,6 +147,30 @@ describe('cart enquiry validation', () => {
 });
 
 describe('authentication environment validation', () => {
+  it('accepts an optional qualified SMTP client hostname, not a loopback or URL', () => {
+    const base = { DATABASE_URL: 'postgresql://example.invalid/database' };
+    expect(
+      apiEnvironmentSchema.parse({ ...base, SMTP_EHLO_NAME: '' })
+        .SMTP_EHLO_NAME,
+    ).toBeUndefined();
+    expect(
+      apiEnvironmentSchema.parse({
+        ...base,
+        SMTP_EHLO_NAME: 'srv.example.test',
+      }).SMTP_EHLO_NAME,
+    ).toBe('srv.example.test');
+    for (const invalid of [
+      'localhost',
+      '127.0.0.1',
+      '[127.0.0.1]',
+      'https://srv.example.test',
+    ]) {
+      expect(
+        apiEnvironmentSchema.safeParse({ ...base, SMTP_EHLO_NAME: invalid })
+          .success,
+      ).toBe(false);
+    }
+  });
   it('defaults feature rollout classification to production-safe behavior', () => {
     const parsed = apiEnvironmentSchema.parse({
       DATABASE_URL: 'postgresql://example.invalid/database',
