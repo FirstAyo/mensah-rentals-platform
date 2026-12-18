@@ -22,6 +22,10 @@ const routes = [
   { pattern: /^inspections$/, methods: new Set(['GET', 'POST']) },
   { pattern: new RegExp(`^inspections/${id}$`), methods: new Set(['GET']) },
   {
+    pattern: new RegExp(`^inspections/${id}/assignment$`),
+    methods: new Set(['GET', 'POST']),
+  },
+  {
     pattern: new RegExp(`^inspections/${id}/(start|pass|fail|cancel)$`),
     methods: new Set(['POST']),
   },
@@ -30,12 +34,14 @@ const routes = [
 const queryKeys = new Set([
   'page',
   'pageSize',
+  'target',
   'search',
   'status',
   'priority',
   'type',
   'source',
   'assignedToUserId',
+  'unassigned',
   'overdue',
   'sortBy',
   'sortDirection',

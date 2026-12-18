@@ -30,6 +30,7 @@ export default defineConfig({
           '**/public-navigation.spec.ts',
           '**/seo.spec.ts',
           '**/public-company-pages.spec.ts',
+          '**/phase19-staff-lifecycle.spec.ts',
         ],
   timeout: 60_000,
   expect: { timeout: 30_000 },

@@ -26,12 +26,14 @@ export function ContactEnquiryList() {
   );
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [assignment, setAssignment] = useState('');
   const [status, setStatus] = useState<ContactEnquiryStatusResponse | 'ALL'>(
     'ALL',
   );
   const load = useCallback(() => {
     const query = new URLSearchParams({ page: '1', pageSize: '50' });
     if (search.trim()) query.set('search', search.trim());
+    if (assignment) query.set('assignment', assignment);
     if (status !== 'ALL') query.set('status', status);
     setError(null);
     return fetch(`/api/contact-enquiries?${query}`, { cache: 'no-store' })
@@ -47,7 +49,7 @@ export function ContactEnquiryList() {
             : 'Contact enquiries could not be loaded.',
         ),
       );
-  }, [search, status]);
+  }, [assignment, search, status]);
   useEffect(() => void load(), [load]);
   return (
     <div className="space-y-6">
@@ -59,13 +61,14 @@ export function ContactEnquiryList() {
         </p>
       </header>
       <AdminFilterBar
-        className="md:grid-cols-[minmax(0,1fr)_12rem_auto]"
+        className="sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_12rem_10rem_auto]"
         label="Contact enquiry filters"
         onReset={
-          search || status !== 'ALL'
+          search || status !== 'ALL' || assignment
             ? () => {
                 setSearch('');
                 setStatus('ALL');
+                setAssignment('');
               }
             : undefined
         }
@@ -92,6 +95,19 @@ export function ContactEnquiryList() {
                 {item === 'ALL' ? 'All statuses' : item}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Assignment
+          <select
+            className={adminFilterControlClass}
+            value={assignment}
+            onChange={(event) => setAssignment(event.target.value)}
+          >
+            <option value="">All assignments</option>
+            <option value="ASSIGNED">Assigned</option>
+            <option value="MINE">Assigned to me</option>
+            <option value="UNASSIGNED">Unassigned</option>
           </select>
         </label>
         <button

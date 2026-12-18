@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
 import { prisma, runRbacSeed } from '@mensah-rentals/database';
 import type { StaffUserResponse } from '@mensah-rentals/types';
+import { quoteListQuerySchema } from '@mensah-rentals/validation';
 import type {
   ApiEnvironment,
   QuoteRevisionInput,
@@ -11,6 +12,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { QuoteService } from './quote.service';
 import { RentalRequestDecisionService } from '../rental-request/rental-request-decision.service';
+import { AdminRentalRequestService } from '../rental-request/admin-rental-request.service';
 import { expectPublicDataSafe } from '../testing/public-confidentiality.test-utils';
 
 describe('custom quotes against PostgreSQL', () => {
@@ -216,6 +218,73 @@ describe('custom quotes against PostgreSQL', () => {
 
   const rawCapability = (accessLink: string) =>
     accessLink.split('#capability=')[1]!;
+
+  it('limits quote search, direct reads and transactional writes to the assigned sales employee', async () => {
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { name: 'SALES_PERSON' },
+    });
+    const salesperson = await prisma.user.create({
+      data: {
+        email: `quote-sales-${suffix}@example.test`,
+        firstName: 'Quote',
+        lastName: 'Sales',
+        passwordHash: 'unused',
+        status: 'ACTIVE',
+        roles: { create: { roleId: role.id } },
+      },
+    });
+    const sales: StaffUserResponse = {
+      ...actor,
+      id: salesperson.id,
+      email: salesperson.email,
+      roles: [{ id: role.id, name: role.name, displayName: role.displayName }],
+    };
+    const source = await approved('assigned-scope');
+    const other = await approved('unassigned-scope');
+    const requests = new AdminRentalRequestService();
+    const review = await requests.detail(actor, source.id);
+    await expect(
+      requests.assign(actor, source.id, {
+        assigneeUserId: sales.id,
+        expectedAssigneeUserId: null,
+        expectedVersion: review.reviewVersion,
+      }),
+    ).resolves.toMatchObject({ reviewVersion: review.reviewVersion });
+    const owned = await quoteService.createFirst(
+      sales,
+      source.id,
+      await input(source.id),
+    );
+    const hidden = await quoteService.createFirst(
+      actor,
+      other.id,
+      await input(other.id),
+    );
+    await expect(
+      quoteService.detail(owned.id, false, sales.id),
+    ).resolves.toMatchObject({ id: owned.id });
+    await expect(
+      quoteService.detail(hidden.id, false, sales.id),
+    ).rejects.toThrow('Quote not found');
+    await expect(
+      quoteService.staffPdf(hidden.id, hidden.latestRevisionId, sales.id),
+    ).rejects.toThrow('Quote revision not found');
+    await expect(
+      quoteService.list(
+        quoteListQuerySchema.parse({ search: hidden.quoteNumber }),
+        sales.id,
+      ),
+    ).resolves.toMatchObject({ items: [], meta: { total: 0 } });
+    await expect(
+      quoteService.createRevision(sales, hidden.id, {
+        ...(await input(other.id)),
+        expectedLatestRevisionNumber: 1,
+      }),
+    ).rejects.toThrow('Quote not found');
+    await expect(quoteService.detail(hidden.id)).resolves.toMatchObject({
+      id: hidden.id,
+    });
+  });
 
   const fulfilled = <T>(
     result: PromiseSettledResult<T>,

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -31,11 +32,11 @@ async function expectAccessibleAndContained(page: Page) {
       ['critical', 'serious'].includes(impact ?? ''),
     ),
   ).toEqual([]);
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBe(true);
+  const { documentWidth, viewportWidth } = await page.evaluate(() => ({
+    documentWidth: document.documentElement.scrollWidth,
+    viewportWidth: window.innerWidth,
+  }));
+  expect(documentWidth).toBeLessThanOrEqual(viewportWidth);
 }
 
 async function total(page: Page, inventoryId: string) {
@@ -48,6 +49,68 @@ async function total(page: Page, inventoryId: string) {
     totalQuantity: number;
   };
 }
+
+test('@inventory-management @inventory-export previews and downloads a selected inventory record', async ({
+  page,
+}, testInfo) => {
+  test.skip(!['wide-1440', 'mobile-320'].includes(testInfo.project.name));
+  const denied = await page.request.post(
+    'http://localhost:3001/api/inventory/exports/preview',
+    {
+      headers: { Origin: 'http://localhost:3001' },
+      data: { format: 'csv', lifecycle: 'ACTIVE' },
+    },
+  );
+  expect(denied.status()).toBe(401);
+
+  await login(page);
+  await page.goto('http://localhost:3001/inventory');
+  const selectedProduct = required('PHASE183_BULK_PRODUCT_NAME');
+  const search = page
+    .getByRole('searchbox')
+    .or(page.getByRole('textbox', { name: /search/i }));
+  await search.fill(selectedProduct);
+  await page
+    .getByRole('checkbox', { name: `Select ${selectedProduct} for export` })
+    .check();
+  await page.getByRole('button', { name: 'Export inventory' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Export inventory' });
+  await dialog.getByLabel('Scope').selectOption('selected');
+  await expect(dialog.getByRole('status')).toHaveText('1 matching record.');
+  await expectAccessibleAndContained(page);
+
+  const csvPromise = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Download CSV' }).click();
+  const csv = await csvPromise;
+  expect(csv.suggestedFilename()).toBe('mensah-inventory.csv');
+  const text = await readFile(await csv.path(), 'utf8');
+  expect(text).toContain(selectedProduct);
+  expect(text).not.toMatch(/passwordHash|unitPrice|contactEmail/i);
+  await expect(
+    notifications(page).getByText('Inventory export download started.'),
+  ).toBeVisible();
+
+  if (testInfo.project.name === 'wide-1440') {
+    for (const [format, signature] of [
+      ['pdf', '%PDF'],
+      ['xlsx', 'PK'],
+    ] as const) {
+      await page.getByRole('button', { name: 'Export inventory' }).click();
+      await dialog.getByLabel('Format').selectOption(format);
+      await expect(dialog.getByRole('status')).toHaveText('1 matching record.');
+      const nextDownload = page.waitForEvent('download');
+      await dialog
+        .getByRole('button', { name: `Download ${format.toUpperCase()}` })
+        .click();
+      const file = await nextDownload;
+      expect(file.suggestedFilename()).toBe(`mensah-inventory.${format}`);
+      const bytes = await readFile(await file.path());
+      expect(bytes.subarray(0, signature.length).toString('ascii')).toBe(
+        signature,
+      );
+    }
+  }
+});
 
 test('@inventory-management @admin-notifications adds bulk stock, edits metadata and remains accessible at 320px', async ({
   page,

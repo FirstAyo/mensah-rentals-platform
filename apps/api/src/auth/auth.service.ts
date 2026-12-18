@@ -58,6 +58,8 @@ export class AuthService {
       loggedInAt: now,
       tokenHash: sessionToken.tokenHash,
       userId: credential.id,
+      verifiedPasswordHash: credential.passwordHash,
+      staffSessionVersion: credential.staffSessionVersion,
     });
     if (!session) {
       this.logger.warn('staff_login_rejected');

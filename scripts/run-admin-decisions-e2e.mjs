@@ -63,6 +63,7 @@ const modes = new Set([
   'public-company-pages',
   'staging-workflow-corrections',
   'gallery-homepage-launch-flow',
+  'staff-lifecycle',
 ]);
 if (!modes.has(mode)) throw new Error(`Unknown decision browser mode: ${mode}`);
 
@@ -138,6 +139,12 @@ const browserEnvironment = {
   STAFF_BOOTSTRAP_PASSWORD: `${randomBytes(24).toString('base64url')}Aa1!`,
   PLATFORM_ENVIRONMENT: 'LOCAL',
 };
+const staffLifecycleMode = mode === 'staff-lifecycle';
+if (staffLifecycleMode) {
+  browserEnvironment.ADMIN_ORIGIN = 'http://localhost:3001';
+  browserEnvironment.API_INTERNAL_URL = 'http://127.0.0.1:4000';
+  browserEnvironment.SMTP_ENABLED = 'false';
+}
 if (
   mode === 'seo' ||
   mode === 'public-company-pages' ||
@@ -1553,6 +1560,7 @@ if (
   featureSettingsMode ||
   seoMode ||
   publicCompanyMode ||
+  staffLifecycleMode ||
   phase192Mode
 )
   run(
@@ -1571,6 +1579,7 @@ if (
   );
 
 const usesProductionStart = (workspace) =>
+  (staffLifecycleMode && workspace !== '@mensah-rentals/api') ||
   phase121Mode ||
   categoryMode ||
   productMode ||
@@ -1609,7 +1618,10 @@ const servers = [
     {
       cwd: repositoryRoot,
       detached: process.platform !== 'win32',
-      env: browserEnvironment,
+      env:
+        staffLifecycleMode && workspace === '@mensah-rentals/api'
+          ? { ...browserEnvironment, NODE_ENV: 'development' }
+          : browserEnvironment,
       shell: process.platform === 'win32',
       stdio: 'ignore',
     },
@@ -1628,7 +1640,8 @@ try {
         inventoryManagementMode ||
         featureSettingsMode ||
         officialPdfMode ||
-        phase192Mode
+        phase192Mode ||
+        staffLifecycleMode
         ? 300_000
         : 90_000,
     ),
@@ -1643,7 +1656,8 @@ try {
         inventoryManagementMode ||
         featureSettingsMode ||
         officialPdfMode ||
-        phase192Mode
+        phase192Mode ||
+        staffLifecycleMode
         ? 300_000
         : 90_000,
     ),
@@ -1655,7 +1669,8 @@ try {
         returnMode ||
         maintenanceMode ||
         phase18Mode ||
-        officialPdfMode
+        officialPdfMode ||
+        staffLifecycleMode
         ? 300_000
         : 90_000,
     ),
@@ -1819,14 +1834,16 @@ try {
                                       : 'e2e/orders.spec.ts',
                                 ]
                               : [
-                                  isOrderMode
-                                    ? 'e2e/orders.spec.ts'
-                                    : isQuoteMode
-                                      ? 'e2e/quotes.spec.ts'
-                                      : 'e2e/admin-decisions.spec.ts',
+                                  staffLifecycleMode
+                                    ? 'e2e/phase19-staff-lifecycle.spec.ts'
+                                    : isOrderMode
+                                      ? 'e2e/orders.spec.ts'
+                                      : isQuoteMode
+                                        ? 'e2e/quotes.spec.ts'
+                                        : 'e2e/admin-decisions.spec.ts',
                                 ]),
       '--grep',
-      grepArgument,
+      staffLifecycleMode ? '@staff-lifecycle' : grepArgument,
       ...(maintenanceMode ||
       phase18Mode ||
       runtimeRegressionMode ||
@@ -1847,6 +1864,13 @@ try {
             '--project=desktop-1024',
             '--project=wide-1440',
             '--project=xl-1920',
+          ]
+        : []),
+      ...(staffLifecycleMode
+        ? [
+            '--project=mobile-390',
+            '--project=tablet-768',
+            '--project=wide-1440',
           ]
         : []),
       ...(mode === 'homepage-all'

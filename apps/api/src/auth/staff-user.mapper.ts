@@ -1,3 +1,4 @@
+import { staffRoleDisplayName } from '@mensah-rentals/rbac';
 import type { StaffUserResponse } from '@mensah-rentals/types';
 
 interface SafeStaffUserRecord {
@@ -22,7 +23,7 @@ interface SafeStaffUserRecord {
 export function mapStaffUser(record: SafeStaffUserRecord): StaffUserResponse {
   const roles = record.roles
     .map(({ role }) => ({
-      displayName: role.displayName,
+      displayName: staffRoleDisplayName(role.name, role.displayName),
       id: role.id,
       name: role.name,
     }))

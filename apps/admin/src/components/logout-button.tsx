@@ -1,11 +1,13 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 export function LogoutButton() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [isPending, setIsPending] = useState(false);
 
   async function logout() {
@@ -17,6 +19,7 @@ export function LogoutButton() {
         method: 'POST',
       });
     } finally {
+      queryClient.clear();
       router.replace('/login');
       router.refresh();
     }

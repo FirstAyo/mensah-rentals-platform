@@ -2,6 +2,89 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { proxyInventory } from './inventory-proxy';
 
+it('protects the inventory export paths and returns a private attachment', async () => {
+  const exporter = vi.fn(
+    async () =>
+      new Response('sample,csv', {
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'inline; filename="unsafe.html"',
+        },
+      }),
+  );
+  const endpoint = 'http://localhost:3001/api/inventory/exports';
+  await expect(
+    proxyInventory(new Request(endpoint), ['exports'], exporter),
+  ).resolves.toMatchObject({ status: 405 });
+  const requestFor = (origin: string) =>
+    new Request(`${endpoint}?page=3`, {
+      method: 'POST',
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'csv', lifecycle: 'ACTIVE' }),
+    });
+  await expect(
+    proxyInventory(
+      requestFor('https://outside.example'),
+      ['exports'],
+      exporter,
+    ),
+  ).resolves.toMatchObject({ status: 403 });
+  await expect(
+    proxyInventory(
+      requestFor('http://localhost:3001'),
+      ['exports', 'unknown'],
+      exporter,
+    ),
+  ).resolves.toMatchObject({ status: 404 });
+  expect(exporter).not.toHaveBeenCalled();
+  const response = await proxyInventory(
+    requestFor('http://localhost:3001'),
+    ['exports'],
+    exporter,
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+  expect(response.headers.get('Content-Disposition')).toBe(
+    'attachment; filename="mensah-inventory.csv"',
+  );
+  expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+  expect(exporter).toHaveBeenCalledWith(
+    expect.stringMatching(/\/admin\/inventory\/exports$/),
+    expect.objectContaining({ cache: 'no-store' }),
+  );
+  const mismatch = await proxyInventory(
+    requestFor('http://localhost:3001'),
+    ['exports'],
+    async () =>
+      new Response('<html></html>', {
+        headers: { 'Content-Type': 'text/html' },
+      }),
+  );
+  expect(mismatch.status).toBe(502);
+  for (const [extension, mime] of [
+    ['pdf', 'application/pdf'],
+    [
+      'xlsx',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ],
+  ] as const) {
+    const binary = await proxyInventory(
+      requestFor('http://localhost:3001'),
+      ['exports'],
+      async () =>
+        new Response(Uint8Array.of(0x00, 0xff), {
+          headers: { 'Content-Type': mime },
+        }),
+    );
+    expect(binary.headers.get('Content-Disposition')).toBe(
+      `attachment; filename="mensah-inventory.${extension}"`,
+    );
+    expect(new Uint8Array(await binary.arrayBuffer())).toEqual(
+      Uint8Array.of(0x00, 0xff),
+    );
+  }
+});
+
 beforeEach(() => {
   process.env.ADMIN_ORIGIN = 'http://localhost:3001';
   process.env.API_INTERNAL_URL = 'http://localhost:4000';

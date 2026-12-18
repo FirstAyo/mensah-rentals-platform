@@ -78,6 +78,10 @@ const INVENTORY_MESSAGES: Array<{
 
 const DOMAIN_MESSAGES: Array<[string, MutationNotification]> = [
   [
+    '/api/team',
+    { success: 'Team change saved', error: 'Team change could not be saved' },
+  ],
+  [
     '/api/feature-settings/presets',
     {
       success: 'Feature preset applied successfully',
@@ -213,6 +217,7 @@ export function mutationNotificationFor(method: string, path: string) {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(normalizedMethod))
     return null;
   if (!path.startsWith('/api/') || path.startsWith('/api/auth/')) return null;
+  if (path === '/api/inventory/exports') return null;
   if (path.endsWith('/preview')) return null;
   const exact = EXACT_MESSAGES.find(({ matches }) =>
     matches(normalizedMethod, path),

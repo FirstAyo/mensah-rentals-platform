@@ -1,7 +1,20 @@
 export const PERMISSION_CATALOGUE = [
+  [
+    'operations.assignment.view',
+    'View limited summaries of personally assigned rental work.',
+  ],
+  [
+    'inventory.export',
+    'Download internal inventory snapshots as an Owner or Admin.',
+  ],
   ['product.view', 'View products and public product information.'],
   ['product.create', 'Create products.'],
   ['product.update', 'Update products.'],
+  ['product.pricing.view', 'View confidential default product pricing.'],
+  [
+    'product.pricing.manage',
+    'Set or clear confidential default product pricing.',
+  ],
   ['product.delete', 'Delete or archive products.'],
   ['category.view', 'View product categories.'],
   ['category.create', 'Create product categories.'],
@@ -136,7 +149,7 @@ export const ALL_PERMISSION_KEYS = PERMISSION_CATALOGUE.map(([key]) => key);
 export const SYSTEM_ROLES = [
   {
     description: 'Protected owner-level role with every seeded permission.',
-    displayName: 'Super Admin',
+    displayName: 'Owner',
     name: 'SUPER_ADMIN',
   },
   {
@@ -155,14 +168,25 @@ export const SYSTEM_ROLES = [
     displayName: 'Sales Person',
     name: 'SALES_PERSON',
   },
+  {
+    description:
+      'Warehouse inventory visibility and assigned maintenance and inspections.',
+    displayName: 'Staff',
+    name: 'STAFF',
+  },
 ] as const;
 
 export type SystemRoleName = (typeof SYSTEM_ROLES)[number]['name'];
 
 const ADMIN_PERMISSIONS = [
+  'operations.assignment.view',
+  'inventory.export',
+  'user.role.manage',
   'product.view',
   'product.create',
   'product.update',
+  'product.pricing.view',
+  'product.pricing.manage',
   'product.delete',
   'category.view',
   'category.create',
@@ -290,7 +314,9 @@ const EDITOR_PERMISSIONS = [
 ] as const satisfies readonly PermissionKey[];
 
 const SALES_PERSON_PERMISSIONS = [
+  'operations.assignment.view',
   'product.view',
+  'product.pricing.view',
   'category.view',
   'inventory.view',
   'inventory.quantity.view',
@@ -320,11 +346,27 @@ export const DEFAULT_ROLE_PERMISSION_KEYS = {
   ADMIN: ADMIN_PERMISSIONS,
   EDITOR: EDITOR_PERMISSIONS,
   SALES_PERSON: SALES_PERSON_PERMISSIONS,
+  STAFF: [
+    'operations.assignment.view',
+    'product.view',
+    'category.view',
+    'inventory.view',
+    'inventory.quantity.view',
+    'maintenance.view',
+    'maintenance.update',
+    'maintenance.note',
+    'inspection.view',
+    'inspection.perform',
+  ],
   SUPER_ADMIN: ALL_PERMISSION_KEYS,
 } satisfies Record<SystemRoleName, readonly PermissionKey[]>;
 
 export const SUPER_ADMIN_ROLE_NAME = 'SUPER_ADMIN' as const;
 export const SUPER_ADMIN_MANAGE_PERMISSION = 'role.super_admin.manage' as const;
+
+export function staffRoleDisplayName(name: string, fallback: string): string {
+  return name === SUPER_ADMIN_ROLE_NAME ? 'Owner' : fallback;
+}
 
 export function isPermissionKey(value: string): value is PermissionKey {
   return (ALL_PERMISSION_KEYS as readonly string[]).includes(value);

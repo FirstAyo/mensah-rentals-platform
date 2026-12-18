@@ -1,5 +1,10 @@
 # Local Development on Windows
 
+For Phase 19.3 staff workflows, use the guarded test command
+`pnpm test:e2e:staff-lifecycle`. Check the [rollout](phase-19-3-rollout.md)
+before migrating development. Do not reset a development database to resolve a
+history discrepancy.
+
 ## Phase 19.2 Gallery and Cart enquiries (PowerShell)
 
 Do not reset the development database. Before applying the additive migration, start Docker, create a verified ignored backup, and record integrity:

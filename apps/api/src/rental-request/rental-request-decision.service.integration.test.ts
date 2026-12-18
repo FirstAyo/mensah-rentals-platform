@@ -142,6 +142,7 @@ describe('rental-request decisions against PostgreSQL', () => {
           in: [
             'rental_request.view',
             'rental_request.approve',
+            'product.pricing.view',
             'rental_request.partially_approve',
             'rental_request.reject',
             'inventory.view',
@@ -198,7 +199,7 @@ describe('rental-request decisions against PostgreSQL', () => {
     const persistedKeys = persistedActor.roles.flatMap(({ role: assigned }) =>
       assigned.permissions.map(({ permission }) => permission.key),
     );
-    if (persistedKeys.length !== 7)
+    if (persistedKeys.length !== 8)
       throw new Error(
         `Decision test permissions missing: ${persistedKeys.join(',')}`,
       );
@@ -314,6 +315,12 @@ describe('rental-request decisions against PostgreSQL', () => {
       7777,
       null,
     ]);
+    for (const hidden of [
+      await service.current(source.id),
+      ...(await service.history(source.id)),
+    ]) {
+      expect(hidden?.items[0]).not.toHaveProperty('defaultUnitPriceCents');
+    }
     await prisma.product.update({
       where: { id: productIds[0]! },
       data: { defaultUnitPriceCents: 9999 },

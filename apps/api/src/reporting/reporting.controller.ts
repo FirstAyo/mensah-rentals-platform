@@ -15,6 +15,7 @@ import type { PermissionKey } from '@mensah-rentals/rbac';
 import type { StaffUserResponse } from '@mensah-rentals/types';
 
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
+import { requireUnscopedOperations } from '../authorization/operational-scope';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
 import { RequireFeature } from '../feature-settings/requires-feature.decorator';
 import type { CorrelatedRequest } from '../common/request-correlation';
@@ -55,6 +56,7 @@ export class ReportingController {
     @Query(new ReportingValidationPipe(reportOverviewQuerySchema))
     query: ReportOverviewQuery,
   ) {
+    requireUnscopedOperations(actor.roles);
     return this.reporting.overview(query, actor.permissionKeys);
   }
 
@@ -167,9 +169,11 @@ export class ReportingController {
   @Get('maintenance')
   @RequirePermissions('report.view', 'maintenance.view', 'inspection.view')
   maintenance(
+    @CurrentStaffUser() actor: StaffUserResponse,
     @Query(new ReportingValidationPipe(maintenanceReportQuerySchema))
     query: MaintenanceReportQuery,
   ) {
+    requireUnscopedOperations(actor.roles);
     return this.reporting.maintenance(query);
   }
 
@@ -207,6 +211,7 @@ export class ReportingController {
     request: Request,
     response: Response,
   ) {
+    requireUnscopedOperations(actor.roles);
     let result;
     try {
       result = await this.reporting.exportReport(

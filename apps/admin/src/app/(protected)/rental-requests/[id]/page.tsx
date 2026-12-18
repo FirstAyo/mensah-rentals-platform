@@ -10,7 +10,15 @@ export default async function RentalRequestDetailPage({
   const { id } = await params;
   return (
     <RentalRequestDetail
-      canAssign={user.permissionKeys.includes('rental_request.assign')}
+      canAssign={
+        user.permissionKeys.includes('rental_request.assign') &&
+        (!user.roles.some(
+          ({ name }) => name === 'SALES_PERSON' || name === 'STAFF',
+        ) ||
+          user.roles.some(
+            ({ name }) => name === 'ADMIN' || name === 'SUPER_ADMIN',
+          ))
+      }
       canApprove={user.permissionKeys.includes('rental_request.approve')}
       canPartiallyApprove={user.permissionKeys.includes(
         'rental_request.partially_approve',

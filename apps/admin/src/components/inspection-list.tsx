@@ -33,7 +33,7 @@ export function InspectionList({ canCreate }: { canCreate: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
-    void fetch('/api/maintenance/staff?pageSize=100', {
+    void fetch('/api/maintenance/staff?pageSize=100&target=inspection', {
       cache: 'no-store',
     }).then(async (response) => {
       if (response.ok) setStaff(maintenanceStaffItems(await response.json()));
@@ -50,7 +50,8 @@ export function InspectionList({ canCreate }: { canCreate: boolean }) {
     if (search.trim()) query.set('search', search.trim());
     if (status) query.set('status', status);
     if (type) query.set('type', type);
-    if (assignedToUserId) query.set('assignedToUserId', assignedToUserId);
+    if (assignedToUserId === 'unassigned') query.set('unassigned', 'true');
+    else if (assignedToUserId) query.set('assignedToUserId', assignedToUserId);
     if (overdue) query.set('overdue', 'true');
     setLoading(true);
     setError(null);
@@ -177,7 +178,8 @@ export function InspectionList({ canCreate }: { canCreate: boolean }) {
             }}
             value={assignedToUserId}
           >
-            <option value="">All assigned staff</option>
+            <option value="">All inspections</option>
+            <option value="unassigned">Unassigned</option>
             {staff.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.firstName} {person.lastName}

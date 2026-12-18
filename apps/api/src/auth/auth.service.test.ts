@@ -18,6 +18,7 @@ const credential: StaffCredentialRecord = {
   lastLoginAt: null,
   lastName: 'Member',
   passwordHash: 'stored-password-hash',
+  staffSessionVersion: 7,
   roles: [],
   status: 'ACTIVE',
   updatedAt: now,
@@ -76,6 +77,8 @@ describe('AuthService', () => {
       expect.objectContaining({
         tokenHash: expect.stringMatching(/^[a-f0-9]{64}$/),
         userId: credential.id,
+        verifiedPasswordHash: credential.passwordHash,
+        staffSessionVersion: 7,
       }),
     );
     expect(JSON.stringify(service.toResponse(result.user))).not.toContain(

@@ -1,10 +1,14 @@
 import { Module } from '@nestjs/common';
 
-import { WorkSummaryController } from './work-summary.controller';
+import {
+  OperationalAssignmentController,
+  WorkSummaryController,
+} from './work-summary.controller';
+import { OperationalAssignmentService } from './operational-assignment.service';
 import { WorkSummaryService } from './work-summary.service';
 
 @Module({
-  controllers: [WorkSummaryController],
-  providers: [WorkSummaryService],
+  controllers: [WorkSummaryController, OperationalAssignmentController],
+  providers: [WorkSummaryService, OperationalAssignmentService],
 })
 export class WorkSummaryModule {}

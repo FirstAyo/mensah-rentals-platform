@@ -23,6 +23,7 @@ import {
 } from '@mensah-rentals/validation';
 
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
+import { assignedSalesActor } from '../authorization/operational-scope';
 import { Public } from '../auth/public.decorator';
 import { ZodBodyPipe } from '../auth/zod-body.pipe';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
@@ -83,16 +84,19 @@ export class AdminRentalChangeRequestController {
 
   @Get()
   @RequirePermissions('rental_change_request.view')
-  list(): Promise<AdminRentalChangeRequestResponse[]> {
-    return this.changes.adminList();
+  list(
+    @CurrentStaffUser() actor: StaffUserResponse,
+  ): Promise<AdminRentalChangeRequestResponse[]> {
+    return this.changes.adminList(assignedSalesActor(actor));
   }
 
   @Get(':id')
   @RequirePermissions('rental_change_request.view')
   detail(
     @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
   ): Promise<AdminRentalChangeRequestResponse> {
-    return this.changes.adminDetail(id);
+    return this.changes.adminDetail(id, assignedSalesActor(actor));
   }
 
   @Put(':id/review-state')

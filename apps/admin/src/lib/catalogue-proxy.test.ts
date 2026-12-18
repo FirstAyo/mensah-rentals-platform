@@ -18,9 +18,9 @@ describe('fixed catalogue BFF proxy', () => {
   });
   it('forwards only the named session cookie and allowlisted query keys', async () => {
     const fetcher = vi.fn(async () => Response.json({ items: [] }));
-    await proxyCatalogue(
+    const response = await proxyCatalogue(
       new Request(
-        'http://localhost:3001/api/catalogue/products?page=2&upstream=https://evil.example',
+        'http://localhost:3001/api/catalogue/products?page=2&includePrice=true&upstream=https://evil.example',
         {
           headers: {
             Cookie: 'other=secret; mensah_staff_session=opaque; tracking=value',
@@ -36,6 +36,8 @@ describe('fixed catalogue BFF proxy', () => {
       RequestInit,
     ];
     expect(url).toBe('http://127.0.0.1:4000/admin/products?page=2');
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(init.cache).toBe('no-store');
     expect(new Headers(init.headers).get('Cookie')).toBe(
       'mensah_staff_session=opaque',
     );

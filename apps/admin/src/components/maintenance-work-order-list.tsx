@@ -60,7 +60,8 @@ export function MaintenanceWorkOrderList({
     if (status) query.set('status', status);
     if (priority) query.set('priority', priority);
     if (type) query.set('type', type);
-    if (assignment) query.set('assignedToUserId', assignment);
+    if (assignment === 'unassigned') query.set('unassigned', 'true');
+    else if (assignment) query.set('assignedToUserId', assignment);
     if (overdue) query.set('overdue', 'true');
     setLoading(true);
     setError(null);
@@ -225,7 +226,8 @@ export function MaintenanceWorkOrderList({
             }}
             value={assignment}
           >
-            <option value="">All assigned staff</option>
+            <option value="">All work orders</option>
+            <option value="unassigned">Unassigned</option>
             {staff.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.firstName} {person.lastName}

@@ -7,6 +7,13 @@ export default async function InventoryPage() {
     <InventoryList
       canAdjust={user.permissionKeys.includes('inventory.adjust')}
       canViewQuantity={user.permissionKeys.includes('inventory.quantity.view')}
+      canExport={
+        user.roles.some(
+          ({ name }) => name === 'SUPER_ADMIN' || name === 'ADMIN',
+        ) &&
+        user.permissionKeys.includes('inventory.export') &&
+        user.permissionKeys.includes('inventory.quantity.view')
+      }
     />
   );
 }

@@ -1,5 +1,8 @@
 # Staff authentication
 
+See [Staff invitations and account lifecycle](phase-19-3-staff-lifecycle.md)
+for single-use setup links, session revocation and password recovery.
+
 Authentication is for internal staff only. Staff roles and permissions are
 implemented, while customer accounts remain deferred. Implemented guest carts
 and rental requests do not require or reuse staff authentication.

@@ -25,6 +25,7 @@ import {
 } from '@mensah-rentals/validation';
 
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
+import { assignedSalesActor } from '../authorization/operational-scope';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
 import { RequireFeature } from '../feature-settings/requires-feature.decorator';
 import { QuoteNoStoreInterceptor } from './quote-no-store.interceptor';
@@ -39,8 +40,11 @@ export class AdminQuoteController {
 
   @Get()
   @RequirePermissions('quote.view')
-  list(@Query(new QuoteZodPipe(quoteListQuerySchema)) query: QuoteListQuery) {
-    return this.quotes.list(query);
+  list(
+    @Query(new QuoteZodPipe(quoteListQuerySchema)) query: QuoteListQuery,
+    @CurrentStaffUser() actor: StaffUserResponse,
+  ) {
+    return this.quotes.list(query, assignedSalesActor(actor));
   }
 
   @Get(':id')
@@ -49,13 +53,22 @@ export class AdminQuoteController {
     @CurrentStaffUser() actor: StaffUserResponse,
     @Param('id', new QuoteZodPipe(cuidParamSchema)) id: string,
   ) {
-    return this.quotes.detail(id, actor.permissionKeys.includes('order.view'));
+    const assignee = assignedSalesActor(actor);
+    return this.quotes.detail(
+      id,
+      !assignee && actor.permissionKeys.includes('order.view'),
+      assignee,
+    );
   }
 
   @Get(':id/revisions')
   @RequirePermissions('quote.view')
-  async revisions(@Param('id', new QuoteZodPipe(cuidParamSchema)) id: string) {
-    return (await this.quotes.detail(id, false)).revisions;
+  async revisions(
+    @Param('id', new QuoteZodPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
+  ) {
+    return (await this.quotes.detail(id, false, assignedSalesActor(actor)))
+      .revisions;
   }
 
   @Get(':id/revisions/:revisionId')
@@ -63,8 +76,13 @@ export class AdminQuoteController {
   async revision(
     @Param('id', new QuoteZodPipe(cuidParamSchema)) id: string,
     @Param('revisionId', new QuoteZodPipe(cuidParamSchema)) revisionId: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
   ) {
-    const quote = await this.quotes.detail(id, false);
+    const quote = await this.quotes.detail(
+      id,
+      false,
+      assignedSalesActor(actor),
+    );
     const revision = quote.revisions.find(
       (candidate) => candidate.id === revisionId,
     );
@@ -134,8 +152,13 @@ export class AdminQuoteController {
   async pdf(
     @Param('id', new QuoteZodPipe(cuidParamSchema)) id: string,
     @Param('revisionId', new QuoteZodPipe(cuidParamSchema)) revisionId: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
   ) {
-    const pdf = await this.quotes.staffPdf(id, revisionId);
+    const pdf = await this.quotes.staffPdf(
+      id,
+      revisionId,
+      assignedSalesActor(actor),
+    );
     return new StreamableFile(pdf.buffer, {
       disposition: `attachment; filename="${pdf.filename}"`,
       type: 'application/pdf',

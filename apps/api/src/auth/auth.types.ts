@@ -9,6 +9,7 @@ export interface StaffCredentialRecord {
   lastLoginAt: Date | null;
   lastName: string;
   passwordHash: string;
+  staffSessionVersion: number;
   roles: SafeUserRoleRecord[];
   status: StaffUserStatus;
   updatedAt: Date;

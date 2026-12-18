@@ -22,6 +22,10 @@ packages/database/generated/
 .local-backups/
 .local-transfers/
 
+# Phase 19.3 sample report previews (generated from synthetic data)
+tmp/pdfs/phase19-inventory-page-*.png
+tmp/phase19-inventory-preview/
+
 # Logs and local tooling
 *.log
 .DS_Store

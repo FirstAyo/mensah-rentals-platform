@@ -39,6 +39,8 @@ describe('catalogue service against PostgreSQL', () => {
       'category.delete',
       'product.update',
       'product.delete',
+      'product.pricing.view',
+      'product.pricing.manage',
     ]) {
       const permission = await prisma.permission.upsert({
         where: { key },

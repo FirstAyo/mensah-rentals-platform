@@ -1,5 +1,9 @@
 # Testing Guide
 
+Phase 19.3 role, staff, assignment and inventory export testing is described in
+the [rollout checks](phase-19-3-rollout.md). Use the guarded local test database
+for staff invitations and other mutating tests.
+
 ## Phase 19.2.4 category discovery and rich Product content
 
 Run the focused browser suites from Windows PowerShell with Docker Desktop open and normal development servers stopped:

@@ -25,6 +25,12 @@ import {
 } from '@mensah-rentals/validation';
 
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
+import {
+  assignEnquiry,
+  enquiryAssignment,
+  enquiryAssignmentSchema,
+} from '../authorization/enquiry-assignment';
+import { assignedSalesActor } from '../authorization/operational-scope';
 import { Public } from '../auth/public.decorator';
 import { ZodBodyPipe } from '../auth/zod-body.pipe';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
@@ -68,15 +74,44 @@ export class AdminCartEnquiryController {
   list(
     @Query(new ZodBodyPipe(cartEnquiryListQuerySchema))
     query: CartEnquiryListQuery,
+    @CurrentStaffUser() user: StaffUserResponse,
   ) {
-    return this.enquiries.list(query);
+    return this.enquiries.list(
+      query,
+      query.assignment === 'MINE' ? user.id : assignedSalesActor(user),
+    );
   }
 
   @Get(':id')
   @RequirePermissions('cart_enquiry.view')
   @Header('Cache-Control', 'private, no-store')
-  get(@Param('id', new ZodBodyPipe(cuidParamSchema)) id: string) {
-    return this.enquiries.get(id);
+  get(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() user: StaffUserResponse,
+  ) {
+    return this.enquiries.get(id, assignedSalesActor(user));
+  }
+
+  @Get(':id/assignment')
+  @RequirePermissions('cart_enquiry.view', 'cart_enquiry.manage')
+  @Header('Cache-Control', 'private, no-store')
+  getAssignment(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() user: StaffUserResponse,
+  ) {
+    return enquiryAssignment('cart', id, user.id);
+  }
+
+  @Put(':id/assignment')
+  @RequirePermissions('cart_enquiry.view', 'cart_enquiry.manage')
+  @Header('Cache-Control', 'private, no-store')
+  setAssignment(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() user: StaffUserResponse,
+    @Body(new ZodBodyPipe(enquiryAssignmentSchema))
+    input: { assigneeUserId: string | null },
+  ) {
+    return assignEnquiry('cart', id, user.id, input.assigneeUserId);
   }
 
   @Put(':id/status')

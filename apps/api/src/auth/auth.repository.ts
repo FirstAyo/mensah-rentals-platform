@@ -31,6 +31,7 @@ export class AuthRepository {
         lastLoginAt: true,
         lastName: true,
         passwordHash: true,
+        staffSessionVersion: true,
         roles: rolesSelect,
         status: true,
         updatedAt: true,
@@ -44,11 +45,18 @@ export class AuthRepository {
     loggedInAt: Date;
     tokenHash: string;
     userId: string;
+    verifiedPasswordHash: string;
+    staffSessionVersion: number;
   }): Promise<ValidStaffSession | null> {
     return prisma.$transaction(async (transaction) => {
       const updateResult = await transaction.user.updateMany({
         data: { lastLoginAt: input.loggedInAt },
-        where: { id: input.userId, status: UserStatus.ACTIVE },
+        where: {
+          id: input.userId,
+          status: UserStatus.ACTIVE,
+          passwordHash: input.verifiedPasswordHash,
+          staffSessionVersion: input.staffSessionVersion,
+        },
       });
       if (updateResult.count !== 1) {
         return null;

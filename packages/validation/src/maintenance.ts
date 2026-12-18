@@ -62,6 +62,7 @@ export const maintenanceWorkOrderListQuerySchema = z
     priority: maintenancePrioritySchema.optional(),
     type: maintenanceWorkOrderTypeSchema.optional(),
     assignedToUserId: cuid.optional(),
+    unassigned: optionalBooleanQuery,
     inventoryId: cuid.optional(),
     inventoryItemId: cuid.optional(),
     overdue: optionalBooleanQuery,
@@ -76,6 +77,7 @@ export const maintenanceStaffQuerySchema = z
   .object({
     search: z.string().trim().max(160).optional(),
     pageSize: z.coerce.number().int().min(1).max(100).default(50),
+    target: z.enum(['work-order', 'inspection']).optional(),
   })
   .strict();
 
@@ -87,6 +89,7 @@ export const equipmentInspectionListQuerySchema = z
     status: equipmentInspectionStatusSchema.optional(),
     type: equipmentInspectionTypeSchema.optional(),
     assignedToUserId: cuid.optional(),
+    unassigned: optionalBooleanQuery,
     inventoryId: cuid.optional(),
     inventoryItemId: cuid.optional(),
     overdue: optionalBooleanQuery,

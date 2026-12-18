@@ -1,5 +1,9 @@
 # Architecture
 
+See [Phase 19.3 rollout checks](phase-19-3-rollout.md) for the staff security
+boundaries and [inventory exports](phase-19-3-inventory-exports.md) for the
+private inventory snapshot and rendering boundary.
+
 ## Phase 19.2.2 Gallery publication and presentation correction
 
 Gallery slug derivation is shared validation-domain logic, while uniqueness remains a PostgreSQL-backed API decision made under the existing Gallery advisory lock. Automatic creation may choose a deterministic numeric suffix; manual slugs fail explicitly on conflict. Atomic create-and-publish and save-and-publish operations write immutable Draft and Published snapshots, update the single public head, and append audit history in one serializable transaction. No schema migration or mutable revision behavior was introduced.

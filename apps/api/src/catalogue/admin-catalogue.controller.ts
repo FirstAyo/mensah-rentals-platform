@@ -8,6 +8,7 @@ import {
   Post,
   Put,
   Query,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   categoryListQuerySchema,
@@ -33,6 +34,7 @@ import type { StaffUserResponse } from '@mensah-rentals/types';
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
 import { ZodBodyPipe } from '../auth/zod-body.pipe';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
+import { PrivateNoStoreInterceptor } from '../common/private-no-store.interceptor';
 import { CatalogueService } from './catalogue.service';
 import { CatalogueZodPipe } from './catalogue-zod.pipe';
 
@@ -106,6 +108,7 @@ export class AdminCategoriesController {
 }
 
 @Controller('admin/products')
+@UseInterceptors(PrivateNoStoreInterceptor)
 export class AdminProductsController {
   constructor(
     @Inject(CatalogueService) private readonly catalogue: CatalogueService,
@@ -115,14 +118,18 @@ export class AdminProductsController {
   @RequirePermissions('product.view')
   list(
     @Query(new ZodBodyPipe(productListQuerySchema)) query: ProductListQuery,
+    @CurrentStaffUser() user: StaffUserResponse,
   ) {
-    return this.catalogue.listAdminProducts(query);
+    return this.catalogue.listAdminProducts(query, user.id);
   }
 
   @Get(':id')
   @RequirePermissions('product.view')
-  get(@Param('id', new ZodBodyPipe(cuidParamSchema)) id: string) {
-    return this.catalogue.getAdminProduct(id);
+  get(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() user: StaffUserResponse,
+  ) {
+    return this.catalogue.getAdminProduct(id, user.id);
   }
 
   @Post()

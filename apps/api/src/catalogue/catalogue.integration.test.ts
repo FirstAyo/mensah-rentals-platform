@@ -145,7 +145,22 @@ describe('catalogue HTTP visibility and authorization', () => {
     await request(app.getHttpServer())
       .get('/admin/products')
       .set('Cookie', 'mensah_staff_session=x')
-      .expect(200);
+      .expect(200)
+      .expect('Cache-Control', 'private, no-store');
+    expect(catalogue.listAdminProducts).toHaveBeenLastCalledWith(
+      expect.any(Object),
+      user.id,
+    );
+    for (const query of [
+      'sortBy=defaultUnitPriceCents',
+      'defaultUnitPriceCents=2500',
+      'includePrice=true',
+    ]) {
+      await request(app.getHttpServer())
+        .get(`/admin/products?${query}`)
+        .set('Cookie', 'mensah_staff_session=x')
+        .expect(400);
+    }
     await request(app.getHttpServer())
       .post('/admin/products')
       .set('Cookie', 'mensah_staff_session=x')
@@ -174,6 +189,10 @@ describe('catalogue HTTP visibility and authorization', () => {
       .set('Content-Type', 'application/json')
       .send(product)
       .expect(201);
+    expect(catalogue.createProduct).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ defaultUnitPriceCents: expect.anything() }),
+      user.id,
+    );
     await request(app.getHttpServer())
       .post('/admin/categories')
       .set('Cookie', 'mensah_staff_session=x')

@@ -1,5 +1,10 @@
 # Role-Based Access Control
 
+The [Phase 19.3 Owner and Team checkpoint](phase-19-3-owner.md) documents the
+explicit existing-account procedure and the additional role mutation safeguards.
+See [Phase 19.3 rollout checks](phase-19-3-rollout.md) for the current role policy,
+remaining release gates, and migration order.
+
 ## Architecture
 
 Phase 3 implements staff-only permission RBAC with `User -> UserRole -> Role -> RolePermission -> Permission`. Authentication first validates the opaque database session and active user. It then returns freshly resolved roles and effective permission keys. The global permission guard evaluates `@RequirePermissions(...)`; all listed permissions are required.
@@ -31,7 +36,7 @@ Composite keys prevent duplicate assignments. Foreign keys cascade user/role ass
 - `PUT /admin/users/:userId/roles` — `user.role.manage`
 - `DELETE /admin/users/:userId/roles/:roleId` — `user.role.manage`
 
-Adding/removing `SUPER_ADMIN` additionally requires `role.super_admin.manage`. Payloads use unique CUID arrays and reject unknown fields. These are staff administrative routes and are not public or customer APIs.
+The Phase 19.3 checkpoint blocks adding or removing `SUPER_ADMIN` via ordinary role assignment endpoints. See the Owner operator procedure above. Payloads use unique CUID arrays and reject unknown fields. These are staff administrative routes and are not public or customer APIs.
 
 ## Seeding and local bootstrap
 

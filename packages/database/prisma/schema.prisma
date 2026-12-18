@@ -509,79 +509,84 @@ enum GalleryRevisionKind {
 }
 
 model User {
-  id                               String                          @id @default(cuid())
-  email                            String                          @unique
-  passwordHash                     String
-  firstName                        String
-  lastName                         String
-  status                           UserStatus                      @default(DISABLED)
-  lastLoginAt                      DateTime?                       @db.Timestamptz(3)
-  createdAt                        DateTime                        @default(now()) @db.Timestamptz(3)
-  updatedAt                        DateTime                        @updatedAt @db.Timestamptz(3)
-  sessions                         StaffSession[]
-  roles                            UserRole[]                      @relation("UserRoles")
-  roleAssignmentsMade              UserRole[]                      @relation("UserRoleAssignedBy")
-  inventoryTransactions            InventoryTransaction[]          @relation("InventoryTransactionActor")
-  assignedRentalRequests           RentalRequest[]                 @relation("RentalRequestAssignee")
-  rentalRequestNotes               RentalRequestInternalNote[]     @relation("RentalRequestNoteAuthor")
-  rentalRequestActivities          RentalRequestActivity[]         @relation("RentalRequestActivityActor")
-  rentalRequestDecisions           RentalRequestDecision[]         @relation("RentalRequestDecisionActor")
-  rentalRequestPreviousAssignments RentalRequestActivity[]         @relation("RentalRequestActivityPreviousAssignee")
-  rentalRequestNewAssignments      RentalRequestActivity[]         @relation("RentalRequestActivityNewAssignee")
-  quotesCreated                    Quote[]                         @relation("QuoteCreator")
-  quoteRevisionsCreated            QuoteRevision[]                 @relation("QuoteRevisionCreator")
-  quoteRevisionsSent               QuoteRevisionLifecycle[]        @relation("QuoteRevisionSender")
-  quoteActivities                  QuoteActivity[]                 @relation("QuoteActivityActor")
-  quoteAccessCreated               QuoteCustomerAccess[]           @relation("QuoteAccessCreator")
-  rentalOrdersConfirmed            RentalOrder[]                   @relation("RentalOrderConfirmer")
-  rentalOrdersAssigned             RentalOrder[]                   @relation("RentalOrderAssignee")
-  rentalOrderActivities            RentalOrderActivity[]           @relation("RentalOrderActivityActor")
-  rentalOrderPreviousAssignments   RentalOrderActivity[]           @relation("RentalOrderActivityPreviousAssignee")
-  rentalOrderNewAssignments        RentalOrderActivity[]           @relation("RentalOrderActivityNewAssignee")
-  orderAccessCreated               OrderCustomerAccess[]           @relation("OrderAccessCreator")
-  inventoryReservationsCreated     InventoryReservation[]          @relation("InventoryReservationCreator")
-  inventoryReservationOperations   InventoryReservationOperation[] @relation("InventoryReservationOperationActor")
+  id                                String                          @id @default(cuid())
+  email                             String                          @unique
+  passwordHash                      String
+  staffSessionVersion               Int                             @default(0)
+  firstName                         String
+  lastName                          String
+  status                            UserStatus                      @default(DISABLED)
+  lastLoginAt                       DateTime?                       @db.Timestamptz(3)
+  createdAt                         DateTime                        @default(now()) @db.Timestamptz(3)
+  updatedAt                         DateTime                        @updatedAt @db.Timestamptz(3)
+  sessions                          StaffSession[]
+  staffSetupIssued                  StaffSetup[]                    @relation("StaffSetupIssuer")
+  staffSetupTargets                 StaffSetup[]                    @relation("StaffSetupTarget")
+  roles                             UserRole[]                      @relation("UserRoles")
+  roleAssignmentsMade               UserRole[]                      @relation("UserRoleAssignedBy")
+  inventoryTransactions             InventoryTransaction[]          @relation("InventoryTransactionActor")
+  assignedRentalRequests            RentalRequest[]                 @relation("RentalRequestAssignee")
+  rentalRequestNotes                RentalRequestInternalNote[]     @relation("RentalRequestNoteAuthor")
+  rentalRequestActivities           RentalRequestActivity[]         @relation("RentalRequestActivityActor")
+  rentalRequestDecisions            RentalRequestDecision[]         @relation("RentalRequestDecisionActor")
+  rentalRequestPreviousAssignments  RentalRequestActivity[]         @relation("RentalRequestActivityPreviousAssignee")
+  rentalRequestNewAssignments       RentalRequestActivity[]         @relation("RentalRequestActivityNewAssignee")
+  quotesCreated                     Quote[]                         @relation("QuoteCreator")
+  quoteRevisionsCreated             QuoteRevision[]                 @relation("QuoteRevisionCreator")
+  quoteRevisionsSent                QuoteRevisionLifecycle[]        @relation("QuoteRevisionSender")
+  quoteActivities                   QuoteActivity[]                 @relation("QuoteActivityActor")
+  quoteAccessCreated                QuoteCustomerAccess[]           @relation("QuoteAccessCreator")
+  rentalOrdersConfirmed             RentalOrder[]                   @relation("RentalOrderConfirmer")
+  rentalOrdersAssigned              RentalOrder[]                   @relation("RentalOrderAssignee")
+  rentalOrderActivities             RentalOrderActivity[]           @relation("RentalOrderActivityActor")
+  rentalOrderPreviousAssignments    RentalOrderActivity[]           @relation("RentalOrderActivityPreviousAssignee")
+  rentalOrderNewAssignments         RentalOrderActivity[]           @relation("RentalOrderActivityNewAssignee")
+  orderAccessCreated                OrderCustomerAccess[]           @relation("OrderAccessCreator")
+  inventoryReservationsCreated      InventoryReservation[]          @relation("InventoryReservationCreator")
+  inventoryReservationOperations    InventoryReservationOperation[] @relation("InventoryReservationOperationActor")
   reservationShortfallsAcknowledged ReservationShortfall[]          @relation("ReservationShortfallAcknowledgedBy")
-  serializedAllocationsCreated     SerializedAssetAllocation[]     @relation("SerializedAssetAllocationCreator")
-  serializedAllocationsReleased    SerializedAssetAllocation[]     @relation("SerializedAssetAllocationReleaser")
-  rentalRequestRevisionsCreated    RentalRequestRevision[]         @relation("RentalRequestRevisionStaffCreator")
-  rentalChangeRequestsReviewed     RentalChangeRequest[]           @relation("RentalChangeRequestReviewer")
-  fulfilmentsCreated               OrderFulfilment[]               @relation("OrderFulfilmentCreator")
-  fulfilmentsUpdated               OrderFulfilment[]               @relation("OrderFulfilmentUpdater")
-  fulfilmentOperations             FulfilmentOperation[]           @relation("FulfilmentOperationActor")
-  activeRentalsActivated           ActiveRental[]                  @relation("ActiveRentalActivator")
-  fulfilmentHandoffs               FulfilmentHandoff[]             @relation("FulfilmentHandoffActor")
-  rentalReturnsCreated             RentalReturn[]                  @relation("RentalReturnCreator")
-  rentalReturnsUpdated             RentalReturn[]                  @relation("RentalReturnUpdater")
-  rentalReturnsCompleted           RentalReturn[]                  @relation("RentalReturnCompleter")
-  rentalReturnOperations           RentalReturnOperation[]         @relation("RentalReturnOperationActor")
-  rentalIssuesCreated              RentalIssue[]                   @relation("RentalIssueCreator")
-  rentalIssueResolutions           RentalIssueResolution[]         @relation("RentalIssueResolutionActor")
-  returnActivities                 ReturnActivity[]                @relation("ReturnActivityActor")
-  maintenanceWorkOrdersAssigned    MaintenanceWorkOrder[]          @relation("MaintenanceWorkOrderAssignee")
-  maintenanceWorkOrdersCreated     MaintenanceWorkOrder[]          @relation("MaintenanceWorkOrderCreator")
-  maintenanceWorkOrdersCompleted   MaintenanceWorkOrder[]          @relation("MaintenanceWorkOrderCompleter")
-  maintenanceOperations            MaintenanceOperation[]          @relation("MaintenanceOperationActor")
-  maintenanceNotes                 MaintenanceNote[]               @relation("MaintenanceNoteAuthor")
-  equipmentInspectionsAssigned     EquipmentInspection[]           @relation("EquipmentInspectionAssignee")
-  equipmentInspectionsCreated      EquipmentInspection[]           @relation("EquipmentInspectionCreator")
-  equipmentInspectionsCompleted    EquipmentInspection[]           @relation("EquipmentInspectionCompleter")
-  homepageRevisionsCreated         HomepageRevision[]              @relation("HomepageRevisionCreator")
-  homepageRevisionsPublished       HomepageRevision[]              @relation("HomepageRevisionPublisher")
-  homepageActivities               HomepageActivity[]              @relation("HomepageActivityActor")
-  homepageMediaCreated             HomepageMedia[]                 @relation("HomepageMediaCreator")
-  categoryCoversUpdated            CategoryCover[]                 @relation("CategoryCoverUpdater")
-  categorySupportingVisualsUpdated CategorySupportingVisual[]      @relation("CategorySupportingVisualUpdater")
-  platformAuditEvents              PlatformAuditEvent[]            @relation("PlatformAuditEventActor")
-  platformFeatureSettingsUpdated   PlatformFeatureSetting[]         @relation("PlatformFeatureSettingUpdater")
-  contactEnquiriesUpdated          ContactEnquiry[]                  @relation("ContactEnquiryStatusUpdater")
-  publicPageRevisionsCreated       PublicPageRevision[]              @relation("PublicPageRevisionCreator")
-  publicPageRevisionsPublished     PublicPageRevision[]              @relation("PublicPageRevisionPublisher")
-  customerWorkflowSettingsUpdated CustomerWorkflowSetting[]         @relation("CustomerWorkflowSettingUpdater")
-  cartEnquiriesUpdated             CartEnquiry[]                     @relation("CartEnquiryStatusUpdater")
-  galleryProjectsCreated           GalleryProject[]                  @relation("GalleryProjectCreator")
-  galleryRevisionsCreated          GalleryProjectRevision[]          @relation("GalleryRevisionCreator")
-  galleryRevisionsPublished        GalleryProjectRevision[]          @relation("GalleryRevisionPublisher")
+  serializedAllocationsCreated      SerializedAssetAllocation[]     @relation("SerializedAssetAllocationCreator")
+  serializedAllocationsReleased     SerializedAssetAllocation[]     @relation("SerializedAssetAllocationReleaser")
+  rentalRequestRevisionsCreated     RentalRequestRevision[]         @relation("RentalRequestRevisionStaffCreator")
+  rentalChangeRequestsReviewed      RentalChangeRequest[]           @relation("RentalChangeRequestReviewer")
+  fulfilmentsCreated                OrderFulfilment[]               @relation("OrderFulfilmentCreator")
+  fulfilmentsUpdated                OrderFulfilment[]               @relation("OrderFulfilmentUpdater")
+  fulfilmentOperations              FulfilmentOperation[]           @relation("FulfilmentOperationActor")
+  activeRentalsActivated            ActiveRental[]                  @relation("ActiveRentalActivator")
+  fulfilmentHandoffs                FulfilmentHandoff[]             @relation("FulfilmentHandoffActor")
+  rentalReturnsCreated              RentalReturn[]                  @relation("RentalReturnCreator")
+  rentalReturnsUpdated              RentalReturn[]                  @relation("RentalReturnUpdater")
+  rentalReturnsCompleted            RentalReturn[]                  @relation("RentalReturnCompleter")
+  rentalReturnOperations            RentalReturnOperation[]         @relation("RentalReturnOperationActor")
+  rentalIssuesCreated               RentalIssue[]                   @relation("RentalIssueCreator")
+  rentalIssueResolutions            RentalIssueResolution[]         @relation("RentalIssueResolutionActor")
+  returnActivities                  ReturnActivity[]                @relation("ReturnActivityActor")
+  maintenanceWorkOrdersAssigned     MaintenanceWorkOrder[]          @relation("MaintenanceWorkOrderAssignee")
+  maintenanceWorkOrdersCreated      MaintenanceWorkOrder[]          @relation("MaintenanceWorkOrderCreator")
+  maintenanceWorkOrdersCompleted    MaintenanceWorkOrder[]          @relation("MaintenanceWorkOrderCompleter")
+  maintenanceOperations             MaintenanceOperation[]          @relation("MaintenanceOperationActor")
+  maintenanceNotes                  MaintenanceNote[]               @relation("MaintenanceNoteAuthor")
+  equipmentInspectionsAssigned      EquipmentInspection[]           @relation("EquipmentInspectionAssignee")
+  equipmentInspectionsCreated       EquipmentInspection[]           @relation("EquipmentInspectionCreator")
+  equipmentInspectionsCompleted     EquipmentInspection[]           @relation("EquipmentInspectionCompleter")
+  homepageRevisionsCreated          HomepageRevision[]              @relation("HomepageRevisionCreator")
+  homepageRevisionsPublished        HomepageRevision[]              @relation("HomepageRevisionPublisher")
+  homepageActivities                HomepageActivity[]              @relation("HomepageActivityActor")
+  homepageMediaCreated              HomepageMedia[]                 @relation("HomepageMediaCreator")
+  categoryCoversUpdated             CategoryCover[]                 @relation("CategoryCoverUpdater")
+  categorySupportingVisualsUpdated  CategorySupportingVisual[]      @relation("CategorySupportingVisualUpdater")
+  platformAuditEvents               PlatformAuditEvent[]            @relation("PlatformAuditEventActor")
+  platformFeatureSettingsUpdated    PlatformFeatureSetting[]        @relation("PlatformFeatureSettingUpdater")
+  contactEnquiriesUpdated           ContactEnquiry[]                @relation("ContactEnquiryStatusUpdater")
+  contactEnquiriesAssigned          ContactEnquiry[]                @relation("ContactEnquiryAssignee")
+  publicPageRevisionsCreated        PublicPageRevision[]            @relation("PublicPageRevisionCreator")
+  publicPageRevisionsPublished      PublicPageRevision[]            @relation("PublicPageRevisionPublisher")
+  customerWorkflowSettingsUpdated   CustomerWorkflowSetting[]       @relation("CustomerWorkflowSettingUpdater")
+  cartEnquiriesUpdated              CartEnquiry[]                   @relation("CartEnquiryStatusUpdater")
+  cartEnquiriesAssigned             CartEnquiry[]                   @relation("CartEnquiryAssignee")
+  galleryProjectsCreated            GalleryProject[]                @relation("GalleryProjectCreator")
+  galleryRevisionsCreated           GalleryProjectRevision[]        @relation("GalleryRevisionCreator")
+  galleryRevisionsPublished         GalleryProjectRevision[]        @relation("GalleryRevisionPublisher")
 }
 
 model StaffSession {
@@ -594,6 +599,30 @@ model StaffSession {
 
   @@index([userId])
   @@index([expiresAt])
+}
+
+model StaffSetup {
+  id          String    @id @default(cuid())
+  email       String    @db.VarChar(254)
+  firstName   String?   @db.VarChar(100)
+  lastName    String?   @db.VarChar(100)
+  tokenHash   String    @unique @db.Char(64)
+  actorUserId String
+  roleId      String?
+  userId      String?
+  expiresAt   DateTime  @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  issuedAt    DateTime  @default(now()) @db.Timestamptz(3)
+  acceptedAt  DateTime? @db.Timestamptz(3)
+  cancelledAt DateTime? @db.Timestamptz(3)
+  actor       User      @relation("StaffSetupIssuer", fields: [actorUserId], references: [id], onDelete: Restrict)
+  user        User?     @relation("StaffSetupTarget", fields: [userId], references: [id], onDelete: Restrict)
+  role        Role?     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@index([email, createdAt])
+  @@index([actorUserId])
+  @@index([roleId])
+  @@index([userId])
 }
 
 model PlatformAuditEvent {
@@ -648,6 +677,8 @@ model ContactEnquiry {
   operationId           String               @unique @db.Uuid
   payloadHash           String               @db.Char(64)
   statusUpdatedByUserId String?
+  assignedToUserId      String?
+  assignedTo            User?                @relation("ContactEnquiryAssignee", fields: [assignedToUserId], references: [id], onDelete: Restrict)
   createdAt             DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime             @updatedAt @db.Timestamptz(3)
   statusUpdatedBy       User?                @relation("ContactEnquiryStatusUpdater", fields: [statusUpdatedByUserId], references: [id], onDelete: Restrict)
@@ -656,6 +687,7 @@ model ContactEnquiry {
   @@index([createdAt, id])
   @@index([email, createdAt])
   @@index([statusUpdatedByUserId, updatedAt])
+  @@index([assignedToUserId, status, createdAt])
 }
 
 model CustomerWorkflowSetting {
@@ -671,33 +703,36 @@ model CustomerWorkflowSetting {
 }
 
 model CartEnquiry {
-  id                    String                          @id @default(cuid())
-  referenceNumber       String                          @unique @db.VarChar(32)
-  customerName          String                          @db.VarChar(160)
-  contactEmail          String                          @db.VarChar(254)
-  contactPhone          String                          @db.VarChar(40)
-  company               String?                         @db.VarChar(160)
-  projectName           String?                         @db.VarChar(180)
-  rentalStartDate       DateTime                        @db.Date
-  rentalEndDate         DateTime                        @db.Date
+  id                    String                         @id @default(cuid())
+  referenceNumber       String                         @unique @db.VarChar(32)
+  customerName          String                         @db.VarChar(160)
+  contactEmail          String                         @db.VarChar(254)
+  contactPhone          String                         @db.VarChar(40)
+  company               String?                        @db.VarChar(160)
+  projectName           String?                        @db.VarChar(180)
+  rentalStartDate       DateTime                       @db.Date
+  rentalEndDate         DateTime                       @db.Date
   fulfilmentMethod      RentalRequestFulfillmentMethod
-  location              String?                         @db.VarChar(300)
-  additionalEquipment   String?                         @db.Text
-  customerNotes         String?                         @db.Text
-  status                CartEnquiryStatus               @default(NEW)
-  operationId           String                          @unique @db.Uuid
-  payloadHash           String                          @db.Char(64)
-  sourceCartTokenHash   String                          @unique @db.Char(64)
+  location              String?                        @db.VarChar(300)
+  additionalEquipment   String?                        @db.Text
+  customerNotes         String?                        @db.Text
+  status                CartEnquiryStatus              @default(NEW)
+  operationId           String                         @unique @db.Uuid
+  payloadHash           String                         @db.Char(64)
+  sourceCartTokenHash   String                         @unique @db.Char(64)
   statusUpdatedByUserId String?
-  createdAt             DateTime                        @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime                        @updatedAt @db.Timestamptz(3)
-  statusUpdatedBy       User?                           @relation("CartEnquiryStatusUpdater", fields: [statusUpdatedByUserId], references: [id], onDelete: Restrict)
+  assignedToUserId      String?
+  assignedTo            User?                          @relation("CartEnquiryAssignee", fields: [assignedToUserId], references: [id], onDelete: Restrict)
+  createdAt             DateTime                       @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime                       @updatedAt @db.Timestamptz(3)
+  statusUpdatedBy       User?                          @relation("CartEnquiryStatusUpdater", fields: [statusUpdatedByUserId], references: [id], onDelete: Restrict)
   items                 CartEnquiryItem[]
   outboundEmails        OutboundEmail[]
 
   @@index([status, createdAt, id])
   @@index([contactEmail, createdAt])
   @@index([statusUpdatedByUserId, updatedAt])
+  @@index([assignedToUserId, status, createdAt])
 }
 
 model CartEnquiryItem {
@@ -721,23 +756,23 @@ model CartEnquiryItem {
 }
 
 model OutboundEmail {
-  id                String               @id @default(cuid())
+  id                String                 @id @default(cuid())
   cartEnquiryId     String
   purpose           OutboundEmailPurpose
-  status            OutboundEmailStatus  @default(QUEUED)
-  recipient         String               @db.VarChar(254)
-  subject           String               @db.VarChar(240)
-  textBody          String               @db.Text
-  attemptCount      Int                  @default(0)
-  nextAttemptAt     DateTime?             @db.Timestamptz(3)
-  lockedAt          DateTime?             @db.Timestamptz(3)
-  sentAt            DateTime?             @db.Timestamptz(3)
-  providerMessageId String?               @db.VarChar(300)
-  lastErrorCode     String?               @db.VarChar(80)
-  lastErrorMessage  String?               @db.VarChar(500)
-  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
-  updatedAt         DateTime              @updatedAt @db.Timestamptz(3)
-  cartEnquiry       CartEnquiry           @relation(fields: [cartEnquiryId], references: [id], onDelete: Restrict)
+  status            OutboundEmailStatus    @default(QUEUED)
+  recipient         String                 @db.VarChar(254)
+  subject           String                 @db.VarChar(240)
+  textBody          String                 @db.Text
+  attemptCount      Int                    @default(0)
+  nextAttemptAt     DateTime?              @db.Timestamptz(3)
+  lockedAt          DateTime?              @db.Timestamptz(3)
+  sentAt            DateTime?              @db.Timestamptz(3)
+  providerMessageId String?                @db.VarChar(300)
+  lastErrorCode     String?                @db.VarChar(80)
+  lastErrorMessage  String?                @db.VarChar(500)
+  createdAt         DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime               @updatedAt @db.Timestamptz(3)
+  cartEnquiry       CartEnquiry            @relation(fields: [cartEnquiryId], references: [id], onDelete: Restrict)
   attempts          OutboundEmailAttempt[]
 
   @@unique([cartEnquiryId, purpose])
@@ -768,6 +803,7 @@ model Role {
   updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
   users       UserRole[]
   permissions RolePermission[]
+  staffSetups StaffSetup[]
 }
 
 model Permission {
@@ -1474,19 +1510,19 @@ model RentalOrderTax {
 }
 
 model RentalOrderActivity {
-  id            String                  @id @default(cuid())
-  rentalOrderId String
-  actorUserId   String?
+  id                     String                  @id @default(cuid())
+  rentalOrderId          String
+  actorUserId            String?
   previousAssigneeUserId String?
-  newAssigneeUserId String?
-  type          RentalOrderActivityType
-  operationId   String?                 @unique @db.Uuid
-  payloadHash   String?                 @db.Char(64)
-  createdAt     DateTime                @default(now()) @db.Timestamptz(3)
-  rentalOrder   RentalOrder             @relation(fields: [rentalOrderId], references: [id], onDelete: Restrict)
-  actor         User?                   @relation("RentalOrderActivityActor", fields: [actorUserId], references: [id], onDelete: Restrict)
-  previousAssignee User?                @relation("RentalOrderActivityPreviousAssignee", fields: [previousAssigneeUserId], references: [id], onDelete: Restrict)
-  newAssignee User?                     @relation("RentalOrderActivityNewAssignee", fields: [newAssigneeUserId], references: [id], onDelete: Restrict)
+  newAssigneeUserId      String?
+  type                   RentalOrderActivityType
+  operationId            String?                 @unique @db.Uuid
+  payloadHash            String?                 @db.Char(64)
+  createdAt              DateTime                @default(now()) @db.Timestamptz(3)
+  rentalOrder            RentalOrder             @relation(fields: [rentalOrderId], references: [id], onDelete: Restrict)
+  actor                  User?                   @relation("RentalOrderActivityActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  previousAssignee       User?                   @relation("RentalOrderActivityPreviousAssignee", fields: [previousAssigneeUserId], references: [id], onDelete: Restrict)
+  newAssignee            User?                   @relation("RentalOrderActivityNewAssignee", fields: [newAssigneeUserId], references: [id], onDelete: Restrict)
 
   @@index([rentalOrderId, createdAt, id])
   @@index([actorUserId, createdAt, id])
@@ -1630,22 +1666,22 @@ model InventoryItem {
 }
 
 model InventoryReservation {
-  id                        String                          @id @default(cuid())
-  rentalOrderId             String                          @unique
-  reservationNumber         String                          @unique
-  status                    InventoryReservationStatus      @default(PENDING)
+  id                        String                             @id @default(cuid())
+  rentalOrderId             String                             @unique
+  reservationNumber         String                             @unique
+  status                    InventoryReservationStatus         @default(PENDING)
   coverageStatus            InventoryReservationCoverageStatus @default(SHORTFALL_REQUIRES_PLAN)
-  rentalStartDateSnapshot   DateTime                        @db.Date
-  rentalEndDateSnapshot     DateTime                        @db.Date
-  rangeStartUtc             DateTime                        @db.Timestamptz(3)
-  rangeEndExclusiveUtc      DateTime                        @db.Timestamptz(3)
+  rentalStartDateSnapshot   DateTime                           @db.Date
+  rentalEndDateSnapshot     DateTime                           @db.Date
+  rangeStartUtc             DateTime                           @db.Timestamptz(3)
+  rangeEndExclusiveUtc      DateTime                           @db.Timestamptz(3)
   requestedTimeZoneSnapshot String
-  version                   Int                             @default(0)
+  version                   Int                                @default(0)
   createdByUserId           String
-  createdAt                 DateTime                        @default(now()) @db.Timestamptz(3)
-  updatedAt                 DateTime                        @updatedAt @db.Timestamptz(3)
-  rentalOrder               RentalOrder                     @relation(fields: [rentalOrderId], references: [id], onDelete: Restrict)
-  createdBy                 User                            @relation("InventoryReservationCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  createdAt                 DateTime                           @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime                           @updatedAt @db.Timestamptz(3)
+  rentalOrder               RentalOrder                        @relation(fields: [rentalOrderId], references: [id], onDelete: Restrict)
+  createdBy                 User                               @relation("InventoryReservationCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   items                     InventoryReservationItem[]
   operations                InventoryReservationOperation[]
   fulfilment                OrderFulfilment?
@@ -1682,20 +1718,20 @@ model InventoryReservationItem {
 }
 
 model ReservationShortfall {
-  id                     String                             @id @default(cuid())
-  reservationItemId      String                             @unique
-  status                 ReservationShortfallStatus         @default(OPEN)
-  resolutionType         ReservationShortfallResolutionType?
-  acknowledgedQuantity   Int                                @default(0)
-  resolutionNote         String?                            @db.Text
-  acknowledgedByUserId   String?
-  acknowledgedAt         DateTime?                          @db.Timestamptz(3)
-  resolvedAt             DateTime?                          @db.Timestamptz(3)
-  version                Int                                @default(0)
-  createdAt              DateTime                           @default(now()) @db.Timestamptz(3)
-  updatedAt              DateTime                           @updatedAt @db.Timestamptz(3)
-  reservationItem        InventoryReservationItem           @relation(fields: [reservationItemId], references: [id], onDelete: Restrict)
-  acknowledgedBy         User?                              @relation("ReservationShortfallAcknowledgedBy", fields: [acknowledgedByUserId], references: [id], onDelete: Restrict)
+  id                   String                              @id @default(cuid())
+  reservationItemId    String                              @unique
+  status               ReservationShortfallStatus          @default(OPEN)
+  resolutionType       ReservationShortfallResolutionType?
+  acknowledgedQuantity Int                                 @default(0)
+  resolutionNote       String?                             @db.Text
+  acknowledgedByUserId String?
+  acknowledgedAt       DateTime?                           @db.Timestamptz(3)
+  resolvedAt           DateTime?                           @db.Timestamptz(3)
+  version              Int                                 @default(0)
+  createdAt            DateTime                            @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime                            @updatedAt @db.Timestamptz(3)
+  reservationItem      InventoryReservationItem            @relation(fields: [reservationItemId], references: [id], onDelete: Restrict)
+  acknowledgedBy       User?                               @relation("ReservationShortfallAcknowledgedBy", fields: [acknowledgedByUserId], references: [id], onDelete: Restrict)
 
   @@index([status, reservationItemId])
   @@index([acknowledgedByUserId, acknowledgedAt, id])
@@ -1773,31 +1809,31 @@ model SerializedAssetAllocation {
 }
 
 model InventoryTransaction {
-  id                     String                     @id @default(cuid())
+  id                     String                         @id @default(cuid())
   inventoryId            String
   inventoryItemId        String?
   kind                   InventoryTransactionKind
-  action                 InventoryTransactionAction @default(MANUAL_ADJUSTMENT)
+  action                 InventoryTransactionAction     @default(MANUAL_ADJUSTMENT)
   quantity               Int
   fromState              InventoryState?
   toState                InventoryState?
-  operationId            String                     @unique
+  operationId            String                         @unique
   reason                 String
   reasonType             InventoryAdjustmentReasonType?
-  reference              String?                    @db.VarChar(200)
+  reference              String?                        @db.VarChar(200)
   actorUserId            String
   fulfilmentOperationId  String?
   returnOperationItemId  String?
   issueResolutionId      String?
   maintenanceOperationId String?
-  createdAt              DateTime                   @default(now()) @db.Timestamptz(3)
-  inventory              Inventory                  @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  inventoryItem          InventoryItem?             @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
-  actor                  User                       @relation("InventoryTransactionActor", fields: [actorUserId], references: [id], onDelete: Restrict)
-  fulfilmentOperation    FulfilmentOperation?       @relation(fields: [fulfilmentOperationId], references: [id], onDelete: Restrict)
-  returnOperationItem    RentalReturnOperationItem? @relation(fields: [returnOperationItemId], references: [id], onDelete: Restrict)
-  issueResolution        RentalIssueResolution?     @relation(fields: [issueResolutionId], references: [id], onDelete: Restrict)
-  maintenanceOperation   MaintenanceOperation?      @relation(fields: [maintenanceOperationId], references: [id], onDelete: Restrict)
+  createdAt              DateTime                       @default(now()) @db.Timestamptz(3)
+  inventory              Inventory                      @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  inventoryItem          InventoryItem?                 @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  actor                  User                           @relation("InventoryTransactionActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  fulfilmentOperation    FulfilmentOperation?           @relation(fields: [fulfilmentOperationId], references: [id], onDelete: Restrict)
+  returnOperationItem    RentalReturnOperationItem?     @relation(fields: [returnOperationItemId], references: [id], onDelete: Restrict)
+  issueResolution        RentalIssueResolution?         @relation(fields: [issueResolutionId], references: [id], onDelete: Restrict)
+  maintenanceOperation   MaintenanceOperation?          @relation(fields: [maintenanceOperationId], references: [id], onDelete: Restrict)
 
   @@index([inventoryId, createdAt, id])
   @@index([inventoryItemId, createdAt, id])
@@ -1843,23 +1879,23 @@ model OrderFulfilment {
 }
 
 model OrderFulfilmentItem {
-  id                       String                    @id @default(cuid())
-  orderFulfilmentId        String
-  rentalOrderItemId        String                    @unique
-  reservationItemId        String                    @unique
-  orderedQuantitySnapshot  Int
-  preparedQuantity         Int                       @default(0)
-  checkedOutQuantity       Int                       @default(0)
-  internalCheckedOutQuantity Int                     @default(0)
-  externalCheckedOutQuantity Int                     @default(0)
-  createdAt                DateTime                  @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime                  @updatedAt @db.Timestamptz(3)
-  orderFulfilment          OrderFulfilment           @relation(fields: [orderFulfilmentId], references: [id], onDelete: Restrict)
-  rentalOrderItem          RentalOrderItem           @relation(fields: [rentalOrderItemId], references: [id], onDelete: Restrict)
-  reservationItem          InventoryReservationItem  @relation(fields: [reservationItemId], references: [id], onDelete: Restrict)
-  operationItems           FulfilmentOperationItem[]
-  preparedSerializedAssets PreparedSerializedAsset[]
-  activeRentalItem         ActiveRentalItem?
+  id                         String                    @id @default(cuid())
+  orderFulfilmentId          String
+  rentalOrderItemId          String                    @unique
+  reservationItemId          String                    @unique
+  orderedQuantitySnapshot    Int
+  preparedQuantity           Int                       @default(0)
+  checkedOutQuantity         Int                       @default(0)
+  internalCheckedOutQuantity Int                       @default(0)
+  externalCheckedOutQuantity Int                       @default(0)
+  createdAt                  DateTime                  @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime                  @updatedAt @db.Timestamptz(3)
+  orderFulfilment            OrderFulfilment           @relation(fields: [orderFulfilmentId], references: [id], onDelete: Restrict)
+  rentalOrderItem            RentalOrderItem           @relation(fields: [rentalOrderItemId], references: [id], onDelete: Restrict)
+  reservationItem            InventoryReservationItem  @relation(fields: [reservationItemId], references: [id], onDelete: Restrict)
+  operationItems             FulfilmentOperationItem[]
+  preparedSerializedAssets   PreparedSerializedAsset[]
+  activeRentalItem           ActiveRentalItem?
 
   @@unique([orderFulfilmentId, rentalOrderItemId])
   @@index([orderFulfilmentId, id])
@@ -1901,18 +1937,18 @@ model FulfilmentOperation {
 }
 
 model FulfilmentOperationItem {
-  id                     String                     @id @default(cuid())
-  fulfilmentOperationId  String
-  orderFulfilmentItemId  String
-  preparedDelta          Int                        @default(0)
-  checkedOutDelta        Int                        @default(0)
-  internalCheckedOutDelta Int                       @default(0)
-  externalCheckedOutDelta Int                       @default(0)
-  serializedAllocationId String?
-  createdAt              DateTime                   @default(now()) @db.Timestamptz(3)
-  fulfilmentOperation    FulfilmentOperation        @relation(fields: [fulfilmentOperationId], references: [id], onDelete: Restrict)
-  orderFulfilmentItem    OrderFulfilmentItem        @relation(fields: [orderFulfilmentItemId], references: [id], onDelete: Restrict)
-  serializedAllocation   SerializedAssetAllocation? @relation(fields: [serializedAllocationId], references: [id], onDelete: Restrict)
+  id                      String                     @id @default(cuid())
+  fulfilmentOperationId   String
+  orderFulfilmentItemId   String
+  preparedDelta           Int                        @default(0)
+  checkedOutDelta         Int                        @default(0)
+  internalCheckedOutDelta Int                        @default(0)
+  externalCheckedOutDelta Int                        @default(0)
+  serializedAllocationId  String?
+  createdAt               DateTime                   @default(now()) @db.Timestamptz(3)
+  fulfilmentOperation     FulfilmentOperation        @relation(fields: [fulfilmentOperationId], references: [id], onDelete: Restrict)
+  orderFulfilmentItem     OrderFulfilmentItem        @relation(fields: [orderFulfilmentItemId], references: [id], onDelete: Restrict)
+  serializedAllocation    SerializedAssetAllocation? @relation(fields: [serializedAllocationId], references: [id], onDelete: Restrict)
 
   @@unique([fulfilmentOperationId, orderFulfilmentItemId, serializedAllocationId])
   @@index([orderFulfilmentItemId, createdAt, id])
@@ -1942,20 +1978,20 @@ model ActiveRental {
 }
 
 model ActiveRentalItem {
-  id                    String                        @id @default(cuid())
-  activeRentalId        String
-  rentalOrderItemId     String                        @unique
-  orderFulfilmentItemId String                        @unique
-  checkedOutQuantity    Int
-  internalCheckedOutQuantity Int                    @default(0)
-  externalCheckedOutQuantity Int                    @default(0)
-  createdAt             DateTime                      @default(now()) @db.Timestamptz(3)
-  updatedAt             DateTime                      @updatedAt @db.Timestamptz(3)
-  activeRental          ActiveRental                  @relation(fields: [activeRentalId], references: [id], onDelete: Restrict)
-  rentalOrderItem       RentalOrderItem               @relation(fields: [rentalOrderItemId], references: [id], onDelete: Restrict)
-  orderFulfilmentItem   OrderFulfilmentItem           @relation(fields: [orderFulfilmentItemId], references: [id], onDelete: Restrict)
-  serializedAssets      ActiveRentalSerializedAsset[]
-  rentalReturnItem      RentalReturnItem?
+  id                         String                        @id @default(cuid())
+  activeRentalId             String
+  rentalOrderItemId          String                        @unique
+  orderFulfilmentItemId      String                        @unique
+  checkedOutQuantity         Int
+  internalCheckedOutQuantity Int                           @default(0)
+  externalCheckedOutQuantity Int                           @default(0)
+  createdAt                  DateTime                      @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime                      @updatedAt @db.Timestamptz(3)
+  activeRental               ActiveRental                  @relation(fields: [activeRentalId], references: [id], onDelete: Restrict)
+  rentalOrderItem            RentalOrderItem               @relation(fields: [rentalOrderItemId], references: [id], onDelete: Restrict)
+  orderFulfilmentItem        OrderFulfilmentItem           @relation(fields: [orderFulfilmentItemId], references: [id], onDelete: Restrict)
+  serializedAssets           ActiveRentalSerializedAsset[]
+  rentalReturnItem           RentalReturnItem?
 
   @@unique([activeRentalId, rentalOrderItemId])
   @@index([activeRentalId, id])
@@ -2008,28 +2044,28 @@ model RentalReturn {
 }
 
 model RentalReturnItem {
-  id                         String                      @id @default(cuid())
-  rentalReturnId             String
-  activeRentalItemId         String                      @unique
-  expectedCheckedOutQuantity Int
-  expectedInternalQuantity   Int                         @default(0)
-  expectedExternalQuantity   Int                         @default(0)
-  receivedQuantity           Int                         @default(0)
-  rentableQuantity           Int                         @default(0)
-  damagedQuantity            Int                         @default(0)
-  maintenanceQuantity        Int                         @default(0)
-  missingQuantity            Int                         @default(0)
-  outstandingQuantity        Int
-  externalReceivedQuantity   Int                         @default(0)
-  externalMissingQuantity    Int                         @default(0)
-  externalOutstandingQuantity Int                        @default(0)
-  createdAt                  DateTime                    @default(now()) @db.Timestamptz(3)
-  updatedAt                  DateTime                    @updatedAt @db.Timestamptz(3)
-  rentalReturn               RentalReturn                @relation(fields: [rentalReturnId], references: [id], onDelete: Restrict)
-  activeRentalItem           ActiveRentalItem            @relation(fields: [activeRentalItemId], references: [id], onDelete: Restrict)
-  operationItems             RentalReturnOperationItem[]
-  issues                     RentalIssue[]
-  maintenanceWorkOrders      MaintenanceWorkOrder[]
+  id                          String                      @id @default(cuid())
+  rentalReturnId              String
+  activeRentalItemId          String                      @unique
+  expectedCheckedOutQuantity  Int
+  expectedInternalQuantity    Int                         @default(0)
+  expectedExternalQuantity    Int                         @default(0)
+  receivedQuantity            Int                         @default(0)
+  rentableQuantity            Int                         @default(0)
+  damagedQuantity             Int                         @default(0)
+  maintenanceQuantity         Int                         @default(0)
+  missingQuantity             Int                         @default(0)
+  outstandingQuantity         Int
+  externalReceivedQuantity    Int                         @default(0)
+  externalMissingQuantity     Int                         @default(0)
+  externalOutstandingQuantity Int                         @default(0)
+  createdAt                   DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt                   DateTime                    @updatedAt @db.Timestamptz(3)
+  rentalReturn                RentalReturn                @relation(fields: [rentalReturnId], references: [id], onDelete: Restrict)
+  activeRentalItem            ActiveRentalItem            @relation(fields: [activeRentalItemId], references: [id], onDelete: Restrict)
+  operationItems              RentalReturnOperationItem[]
+  issues                      RentalIssue[]
+  maintenanceWorkOrders       MaintenanceWorkOrder[]
 
   @@unique([rentalReturnId, activeRentalItemId])
   @@index([rentalReturnId, id])
@@ -2056,22 +2092,22 @@ model RentalReturnOperation {
 }
 
 model RentalReturnOperationItem {
-  id                    String                    @id @default(cuid())
-  returnOperationId     String
-  rentalReturnItemId    String
-  quantityReceived      Int                       @default(0)
-  quantityRentable      Int                       @default(0)
-  quantityDamaged       Int                       @default(0)
-  quantityMaintenance   Int                       @default(0)
-  quantityMissing       Int                       @default(0)
-  externalQuantityReceived Int                    @default(0)
-  externalQuantityMissing Int                     @default(0)
-  createdAt             DateTime                  @default(now()) @db.Timestamptz(3)
-  returnOperation       RentalReturnOperation     @relation(fields: [returnOperationId], references: [id], onDelete: Restrict)
-  rentalReturnItem      RentalReturnItem          @relation(fields: [rentalReturnItemId], references: [id], onDelete: Restrict)
-  serializedAssets      ReturnedSerializedAsset[]
-  inventoryTransactions InventoryTransaction[]
-  issues                RentalIssue[]
+  id                       String                    @id @default(cuid())
+  returnOperationId        String
+  rentalReturnItemId       String
+  quantityReceived         Int                       @default(0)
+  quantityRentable         Int                       @default(0)
+  quantityDamaged          Int                       @default(0)
+  quantityMaintenance      Int                       @default(0)
+  quantityMissing          Int                       @default(0)
+  externalQuantityReceived Int                       @default(0)
+  externalQuantityMissing  Int                       @default(0)
+  createdAt                DateTime                  @default(now()) @db.Timestamptz(3)
+  returnOperation          RentalReturnOperation     @relation(fields: [returnOperationId], references: [id], onDelete: Restrict)
+  rentalReturnItem         RentalReturnItem          @relation(fields: [rentalReturnItemId], references: [id], onDelete: Restrict)
+  serializedAssets         ReturnedSerializedAsset[]
+  inventoryTransactions    InventoryTransaction[]
+  issues                   RentalIssue[]
 
   @@unique([returnOperationId, rentalReturnItemId])
   @@index([rentalReturnItemId, createdAt, id])
@@ -2378,33 +2414,33 @@ model HomepageSite {
 }
 
 model HomepageRevision {
-  id                     String                     @id @default(cuid())
-  homepageId             String
-  version                Int
-  kind                   HomepageRevisionKind
-  content                Json
-  basedOnRevisionId      String?
-  restoredFromRevisionId String?
-  operationId            String?                    @unique
-  payloadHash            String?                    @db.Char(64)
-  createdByUserId        String
-  publishedByUserId      String?
-  createdAt              DateTime                   @default(now()) @db.Timestamptz(3)
-  publishedAt            DateTime?                  @db.Timestamptz(3)
-  homepage               HomepageSite               @relation("HomepageRevisions", fields: [homepageId], references: [id], onDelete: Restrict)
-  basedOnRevision        HomepageRevision?          @relation("HomepageRevisionBasis", fields: [basedOnRevisionId], references: [id], onDelete: Restrict)
-  basedRevisions         HomepageRevision[]         @relation("HomepageRevisionBasis")
-  restoredFromRevision   HomepageRevision?          @relation("HomepageRevisionRestore", fields: [restoredFromRevisionId], references: [id], onDelete: Restrict)
-  restoredRevisions      HomepageRevision[]         @relation("HomepageRevisionRestore")
-  createdBy              User                       @relation("HomepageRevisionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  publishedBy            User?                      @relation("HomepageRevisionPublisher", fields: [publishedByUserId], references: [id], onDelete: Restrict)
-  draftHeadOf            HomepageSite?              @relation("HomepageDraftHead")
-  publishedHeadOf        HomepageSite?              @relation("HomepagePublishedHead")
-  featuredCategories     HomepageFeaturedCategory[]
-  featuredProducts       HomepageFeaturedProduct[]
+  id                      String                           @id @default(cuid())
+  homepageId              String
+  version                 Int
+  kind                    HomepageRevisionKind
+  content                 Json
+  basedOnRevisionId       String?
+  restoredFromRevisionId  String?
+  operationId             String?                          @unique
+  payloadHash             String?                          @db.Char(64)
+  createdByUserId         String
+  publishedByUserId       String?
+  createdAt               DateTime                         @default(now()) @db.Timestamptz(3)
+  publishedAt             DateTime?                        @db.Timestamptz(3)
+  homepage                HomepageSite                     @relation("HomepageRevisions", fields: [homepageId], references: [id], onDelete: Restrict)
+  basedOnRevision         HomepageRevision?                @relation("HomepageRevisionBasis", fields: [basedOnRevisionId], references: [id], onDelete: Restrict)
+  basedRevisions          HomepageRevision[]               @relation("HomepageRevisionBasis")
+  restoredFromRevision    HomepageRevision?                @relation("HomepageRevisionRestore", fields: [restoredFromRevisionId], references: [id], onDelete: Restrict)
+  restoredRevisions       HomepageRevision[]               @relation("HomepageRevisionRestore")
+  createdBy               User                             @relation("HomepageRevisionCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  publishedBy             User?                            @relation("HomepageRevisionPublisher", fields: [publishedByUserId], references: [id], onDelete: Restrict)
+  draftHeadOf             HomepageSite?                    @relation("HomepageDraftHead")
+  publishedHeadOf         HomepageSite?                    @relation("HomepagePublishedHead")
+  featuredCategories      HomepageFeaturedCategory[]
+  featuredProducts        HomepageFeaturedProduct[]
   featuredGalleryProjects HomepageFeaturedGalleryProject[]
-  mediaPlacements        HomepageMediaPlacement[]
-  activities             HomepageActivity[]
+  mediaPlacements         HomepageMediaPlacement[]
+  activities              HomepageActivity[]
 
   @@unique([homepageId, version])
   @@index([homepageId, kind, createdAt])
@@ -2457,9 +2493,9 @@ model HomepageFeaturedGalleryProject {
 }
 
 model HomepageMedia {
-  id                        String                     @id @default(cuid())
-  contentHash               String                     @unique @db.Char(64)
-  url                       String                     @db.Text
+  id                        String                        @id @default(cuid())
+  contentHash               String                        @unique @db.Char(64)
+  url                       String                        @db.Text
   width                     Int
   height                    Int
   byteSize                  Int
@@ -2467,12 +2503,12 @@ model HomepageMedia {
   description               String
   originalFilename          String
   createdByUserId           String
-  createdAt                 DateTime                   @default(now()) @db.Timestamptz(3)
-  createdBy                 User                       @relation("HomepageMediaCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  createdAt                 DateTime                      @default(now()) @db.Timestamptz(3)
+  createdBy                 User                          @relation("HomepageMediaCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   placements                HomepageMediaPlacement[]
-  homepageCategoryOverrides HomepageFeaturedCategory[] @relation("HomepageCategoryOverrideMedia")
-  categoryCovers            CategoryCover[]            @relation("CategoryCoverHomepageMedia")
-  categorySupportingVisuals CategorySupportingVisual[] @relation("CategorySupportingVisualHomepageMedia")
+  homepageCategoryOverrides HomepageFeaturedCategory[]    @relation("HomepageCategoryOverrideMedia")
+  categoryCovers            CategoryCover[]               @relation("CategoryCoverHomepageMedia")
+  categorySupportingVisuals CategorySupportingVisual[]    @relation("CategorySupportingVisualHomepageMedia")
   publicPagePlacements      PublicPageMediaPlacement[]
   galleryRevisionMedia      GalleryProjectRevisionMedia[]
 
@@ -2480,19 +2516,19 @@ model HomepageMedia {
 }
 
 model GalleryProject {
-  id                  String                   @id @default(cuid())
-  slug                String                   @unique @db.VarChar(160)
-  draftRevisionId     String?                  @unique
-  publishedRevisionId String?                  @unique
-  lockVersion         Int                      @default(0)
-  archivedAt          DateTime?                @db.Timestamptz(3)
+  id                  String                           @id @default(cuid())
+  slug                String                           @unique @db.VarChar(160)
+  draftRevisionId     String?                          @unique
+  publishedRevisionId String?                          @unique
+  lockVersion         Int                              @default(0)
+  archivedAt          DateTime?                        @db.Timestamptz(3)
   createdByUserId     String
-  createdAt           DateTime                 @default(now()) @db.Timestamptz(3)
-  updatedAt           DateTime                 @updatedAt @db.Timestamptz(3)
-  createdBy           User                     @relation("GalleryProjectCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
-  revisions           GalleryProjectRevision[] @relation("GalleryProjectRevisions")
-  draftRevision       GalleryProjectRevision?  @relation("GalleryProjectDraftHead", fields: [draftRevisionId], references: [id], onDelete: Restrict)
-  publishedRevision   GalleryProjectRevision?  @relation("GalleryProjectPublishedHead", fields: [publishedRevisionId], references: [id], onDelete: Restrict)
+  createdAt           DateTime                         @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime                         @updatedAt @db.Timestamptz(3)
+  createdBy           User                             @relation("GalleryProjectCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  revisions           GalleryProjectRevision[]         @relation("GalleryProjectRevisions")
+  draftRevision       GalleryProjectRevision?          @relation("GalleryProjectDraftHead", fields: [draftRevisionId], references: [id], onDelete: Restrict)
+  publishedRevision   GalleryProjectRevision?          @relation("GalleryProjectPublishedHead", fields: [publishedRevisionId], references: [id], onDelete: Restrict)
   homepageSelections  HomepageFeaturedGalleryProject[]
 
   @@index([archivedAt, updatedAt, id])
@@ -2603,14 +2639,14 @@ model PublicPageRevision {
 
 model PublicPageMediaPlacement {
   revisionId     String
-  slotKey        String                     @db.VarChar(120)
+  slotKey        String             @db.VarChar(120)
   mediaId        String?
   productImageId String?
-  altText        String                     @db.VarChar(240)
-  focalPoint     String                     @default("center") @db.VarChar(20)
-  revision       PublicPageRevision         @relation(fields: [revisionId], references: [id], onDelete: Restrict)
-  media          HomepageMedia?             @relation(fields: [mediaId], references: [id], onDelete: Restrict)
-  productImage   ProductImage?              @relation("PublicPagePlacementProductImage", fields: [productImageId], references: [id], onDelete: Restrict)
+  altText        String             @db.VarChar(240)
+  focalPoint     String             @default("center") @db.VarChar(20)
+  revision       PublicPageRevision @relation(fields: [revisionId], references: [id], onDelete: Restrict)
+  media          HomepageMedia?     @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  productImage   ProductImage?      @relation("PublicPagePlacementProductImage", fields: [productImageId], references: [id], onDelete: Restrict)
 
   @@id([revisionId, slotKey])
   @@index([mediaId])

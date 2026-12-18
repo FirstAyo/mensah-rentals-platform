@@ -1,3 +1,5 @@
+export type { OperationalAssignmentSummary } from './operational-assignment';
+
 export interface ApiHealthResponse {
   service: 'mensah-rentals-api';
   status: 'ok';
@@ -93,6 +95,26 @@ export interface StaffUserResponse {
   updatedAt: string;
 }
 
+export interface TeamMemberSummary {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  status: StaffUserStatus;
+  lastLoginAt: string | null;
+  createdAt: string;
+  roles: StaffRoleSummary[];
+}
+
+export interface TeamDirectoryResponse {
+  members: TeamMemberSummary[];
+  roles: StaffRoleSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  summary: { active: number; disabled: number; pending: number };
+}
+
 export interface PermissionResponse {
   createdAt: string;
   description: string;
@@ -105,6 +127,7 @@ export interface RoleResponse extends StaffRoleSummary {
   description: string | null;
   isSystem: boolean;
   permissionCount: number;
+  assignedUserCount: number;
   updatedAt: string;
 }
 
@@ -175,7 +198,7 @@ export interface AdminProductResponse {
   category: Pick<AdminCategoryResponse, 'id' | 'name' | 'slug'>;
   categoryId: string;
   createdAt: string;
-  defaultUnitPriceCents: number | null;
+  defaultUnitPriceCents?: number | null;
   description: string | null;
   descriptionDocument: ProductDescriptionDocument | null;
   id: string;
@@ -551,7 +574,7 @@ export interface AdminRentalRequestActivityResponse {
 
 export interface AdminRentalRequestDecisionItemResponse {
   approvedQuantity: number;
-  defaultUnitPriceCents: number | null;
+  defaultUnitPriceCents?: number | null;
   id: string;
   rentalRequestItemId: string;
   requestedQuantitySnapshot: number;

@@ -92,6 +92,7 @@
     "test:e2e:product-detail-responsive": "pnpm --filter @mensah-rentals/web test:e2e:product-detail-responsive",
     "test:e2e:branding-assets": "pnpm --filter @mensah-rentals/web test:e2e:branding-assets",
     "test:e2e:phase19-2-4": "pnpm --filter @mensah-rentals/web test:e2e:phase19-2-4",
+    "test:e2e:staff-lifecycle": "pnpm --filter @mensah-rentals/web test:e2e:staff-lifecycle",
     "seo:audit": "pnpm --filter @mensah-rentals/web seo:audit && node scripts/seo-audit.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

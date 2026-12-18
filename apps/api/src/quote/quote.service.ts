@@ -40,6 +40,11 @@ import {
   type QuoteRevisionInput,
   type SendQuoteRevisionInput,
 } from '@mensah-rentals/validation';
+import {
+  assignedSalesActor,
+  liveAssignedSalesActor,
+  requireRequestAssignment,
+} from '../authorization/operational-scope';
 
 import {
   buildSelectableTextPdf,
@@ -83,6 +88,7 @@ export class QuoteService {
 
   async list(
     query: QuoteListQuery,
+    assignee?: string,
   ): Promise<PaginatedResponse<AdminQuoteSummaryResponse>> {
     const now = new Date();
     const latestRevision: Prisma.QuoteRevisionWhereInput = {
@@ -122,6 +128,7 @@ export class QuoteService {
         : {}),
     };
     const where: Prisma.QuoteWhereInput = {
+      ...(assignee ? { rentalRequest: { assignedToUserId: assignee } } : {}),
       ...(query.createdByUserId
         ? { createdByUserId: query.createdByUserId }
         : {}),
@@ -207,9 +214,13 @@ export class QuoteService {
   async detail(
     id: string,
     includeOrder = false,
+    assignee?: string,
   ): Promise<AdminQuoteDetailResponse> {
-    const quote = await prisma.quote.findUnique({
-      where: { id },
+    const quote = await prisma.quote.findFirst({
+      where: {
+        id,
+        ...(assignee ? { rentalRequest: { assignedToUserId: assignee } } : {}),
+      },
       include: {
         rentalOrder: { select: { id: true, orderNumber: true } },
         rentalRequest: true,
@@ -264,6 +275,11 @@ export class QuoteService {
           'quote.create',
         ]);
         await this.lockRequest(tx, requestId);
+        await requireRequestAssignment(
+          requestId,
+          await liveAssignedSalesActor(tx, actor.id),
+          tx,
+        );
         const replay = await tx.quoteRevision.findUnique({
           where: { operationId: input.operationId },
         });
@@ -348,7 +364,7 @@ export class QuoteService {
         });
         return quote.id;
       });
-      return this.detail(quoteId);
+      return this.detail(quoteId, false, assignedSalesActor(actor));
     } catch (error) {
       if (this.code(error) === 'P2002')
         throw new ConflictException('The quote or operation already exists');
@@ -374,7 +390,7 @@ export class QuoteService {
     try {
       const id = await prisma.$transaction(async (tx) => {
         await this.requireActor(tx, actor.id, ['quote.view', 'quote.update']);
-        await this.lockQuote(tx, quoteId);
+        await this.lockStaffQuote(tx, quoteId, actor.id);
         const replay = await tx.quoteRevision.findUnique({
           where: { operationId: input.operationId },
         });
@@ -500,7 +516,7 @@ export class QuoteService {
     try {
       await prisma.$transaction(async (tx) => {
         await this.requireActor(tx, actor.id, ['quote.view', 'quote.update']);
-        await this.lockQuote(tx, quoteId);
+        await this.lockStaffQuote(tx, quoteId, actor.id);
         const replay = await tx.quoteActivity.findUnique({
           where: { operationId: input.operationId },
         });
@@ -645,7 +661,7 @@ export class QuoteService {
     });
     const result = await prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actor.id, ['quote.view', 'quote.send']);
-      await this.lockQuote(tx, quoteId);
+      await this.lockStaffQuote(tx, quoteId, actor.id);
       const replay = await tx.quoteActivity.findUnique({
         where: { operationId: input.operationId },
       });
@@ -809,7 +825,7 @@ export class QuoteService {
     try {
       const result = await prisma.$transaction(async (tx) => {
         await this.requireActor(tx, actor.id, ['quote.view', 'quote.send']);
-        await this.lockQuote(tx, quoteId);
+        await this.lockStaffQuote(tx, quoteId, actor.id);
         const replay = await tx.quoteActivity.findUnique({
           where: { operationId: input.operationId },
         });
@@ -949,9 +965,15 @@ export class QuoteService {
     return this.mapPublic(revision, revision.quote);
   }
 
-  async staffPdf(quoteId: string, revisionId: string) {
+  async staffPdf(quoteId: string, revisionId: string, assignee?: string) {
     const revision = await prisma.quoteRevision.findFirst({
-      where: { id: revisionId, quoteId },
+      where: {
+        id: revisionId,
+        quoteId,
+        ...(assignee
+          ? { quote: { rentalRequest: { assignedToUserId: assignee } } }
+          : {}),
+      },
       include: { ...revisionInclude, quote: true },
     });
     if (!revision) throw new NotFoundException('Quote revision not found');
@@ -1565,6 +1587,22 @@ export class QuoteService {
       Array<{ id: string }>
     >`SELECT "id" FROM "Quote" WHERE "id"=${id} FOR UPDATE`;
     if (!rows.length) throw new NotFoundException('Quote not found');
+  }
+  private async lockStaffQuote(
+    tx: Prisma.TransactionClient,
+    id: string,
+    actorId: string,
+  ) {
+    const assignee = await liveAssignedSalesActor(tx, actorId);
+    if (assignee) {
+      const scope = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT r."id" FROM "RentalRequest" r JOIN "Quote" q ON q."rentalRequestId" = r."id"
+        WHERE q."id" = ${id} AND r."assignedToUserId" = ${assignee}
+        FOR SHARE OF r
+      `;
+      if (!scope.length) throw new NotFoundException('Quote not found');
+    }
+    await this.lockQuote(tx, id);
   }
   private async databaseNow(tx: Prisma.TransactionClient) {
     const [row] = await tx.$queryRaw<

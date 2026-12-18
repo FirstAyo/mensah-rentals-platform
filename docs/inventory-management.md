@@ -108,3 +108,8 @@ git diff --check
 ```
 
 Never run `prisma migrate reset`, `db push --force-reset`, `TRUNCATE`, or delete Docker volumes against the development database.
+
+# Internal exports
+
+See the [Phase 19.3 inventory export guide](phase-19-3-inventory-exports.md)
+for scoped reports and the distinction between physical stock and commitments.

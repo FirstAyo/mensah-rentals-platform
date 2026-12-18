@@ -33,9 +33,11 @@ export function CartEnquiryList() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [assignment, setAssignment] = useState('');
   const [status, setStatus] = useState<StatusFilter>('ALL');
   const [deliveryStatus, setDeliveryStatus] = useState<DeliveryFilter>('ALL');
   const [filters, setFilters] = useState({
+    assignment: '',
     search: '',
     status: 'ALL' as StatusFilter,
     deliveryStatus: 'ALL' as DeliveryFilter,
@@ -44,6 +46,7 @@ export function CartEnquiryList() {
   const load = useCallback(async () => {
     const query = new URLSearchParams({ page: String(page), pageSize: '25' });
     if (filters.search) query.set('search', filters.search);
+    if (filters.assignment) query.set('assignment', filters.assignment);
     if (filters.status !== 'ALL') query.set('status', filters.status);
     if (filters.deliveryStatus !== 'ALL')
       query.set('deliveryStatus', filters.deliveryStatus);
@@ -102,21 +105,25 @@ export function CartEnquiryList() {
       </header>
 
       <AdminFilterBar
-        className="sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1fr)_12rem_12rem_auto]"
+        className="sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_10rem_10rem_10rem_auto]"
         label="Cart enquiry filters"
         onReset={
           search ||
+          assignment ||
           status !== 'ALL' ||
           deliveryStatus !== 'ALL' ||
           filters.search ||
+          filters.assignment ||
           filters.status !== 'ALL' ||
           filters.deliveryStatus !== 'ALL'
             ? () => {
                 setPage(1);
                 setSearch('');
+                setAssignment('');
                 setStatus('ALL');
                 setDeliveryStatus('ALL');
                 setFilters({
+                  assignment: '',
                   search: '',
                   status: 'ALL',
                   deliveryStatus: 'ALL',
@@ -128,6 +135,7 @@ export function CartEnquiryList() {
           event.preventDefault();
           setPage(1);
           setFilters({
+            assignment,
             deliveryStatus,
             search: search.trim(),
             status,
@@ -168,6 +176,19 @@ export function CartEnquiryList() {
                 {item === 'ALL' ? 'All delivery states' : title(item)}
               </option>
             ))}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-sm font-medium">
+          Assignment
+          <select
+            className={adminFilterControlClass}
+            value={assignment}
+            onChange={(event) => setAssignment(event.target.value)}
+          >
+            <option value="">All assignments</option>
+            <option value="ASSIGNED">Assigned</option>
+            <option value="MINE">Assigned to me</option>
+            <option value="UNASSIGNED">Unassigned</option>
           </select>
         </label>
         <button

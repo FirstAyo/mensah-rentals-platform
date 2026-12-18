@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { InventoryLifecycleFilter } from '@/lib/inventory-management';
 import { AdminFilterBar, AdminSearchField } from './admin-filter-bar';
+import { InventoryExportDialog } from './inventory-export-dialog';
 
 function Quantity({ id }: { id: string }) {
   const result = useQuery<AdminInventoryQuantityResponse>({
@@ -31,9 +32,11 @@ function Quantity({ id }: { id: string }) {
 function InventoryListBody({
   canAdjust,
   canViewQuantity,
+  canExport = false,
 }: {
   canAdjust: boolean;
   canViewQuantity: boolean;
+  canExport?: boolean;
 }) {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -49,6 +52,7 @@ function InventoryListBody({
   const [quantity, setQuantity] = useState(1);
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const inventory = useQuery<PaginatedResponse<AdminInventoryMetadataResponse>>(
     {
       queryKey: ['inventory', page, search, lifecycle],
@@ -118,7 +122,7 @@ function InventoryListBody({
     }
   }
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">Inventory</h1>
@@ -126,19 +130,42 @@ function InventoryListBody({
             Confidential operational inventory records.
           </p>
         </div>
-        {canAdjust && canViewQuantity ? (
-          <button
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground"
-            onClick={() => {
-              setOperationId(crypto.randomUUID());
-              setShowCreate((value) => !value);
-            }}
-            type="button"
-          >
-            <Plus className="h-4 w-4" /> Create inventory
-          </button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {canExport ? (
+            <InventoryExportDialog
+              search={search}
+              lifecycle={lifecycle}
+              selectedIds={selectedIds}
+            />
+          ) : null}
+          {canAdjust && canViewQuantity ? (
+            <button
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground"
+              onClick={() => {
+                setOperationId(crypto.randomUUID());
+                setShowCreate((value) => !value);
+              }}
+              type="button"
+            >
+              <Plus className="h-4 w-4" /> Create inventory
+            </button>
+          ) : null}
+        </div>
       </div>
+      {canExport && selectedIds.length ? (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <span role="status">
+            {selectedIds.length} of 200 records selected across pages
+          </span>
+          <button
+            type="button"
+            className="underline underline-offset-4"
+            onClick={() => setSelectedIds([])}
+          >
+            Clear selection
+          </button>
+        </div>
+      ) : null}
       {showCreate ? (
         <section className="grid gap-4 rounded-xl border border-border bg-card p-5 md:grid-cols-3">
           <label className="space-y-2">
@@ -288,16 +315,21 @@ function InventoryListBody({
         </div>
       ) : null}
       {inventory.data?.items.length ? (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-border bg-card [contain:inline-size]">
           <table className="w-full min-w-[700px] text-left">
             <thead className="bg-muted/60">
               <tr>
+                {canExport ? (
+                  <th className="p-4" scope="col">
+                    Select
+                  </th>
+                ) : null}
                 <th className="p-4">Product</th>
                 <th className="p-4">Tracking</th>
                 {canViewQuantity ? <th className="p-4">Total</th> : null}
                 <th className="p-4">Status</th>
                 <th className="p-4">Updated</th>
-                <th className="p-4">
+                <th className="relative p-4">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -305,6 +337,31 @@ function InventoryListBody({
             <tbody>
               {inventory.data.items.map((item) => (
                 <tr className="border-t border-border" key={item.id}>
+                  {canExport ? (
+                    <td className="p-4">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        aria-label={`Select ${item.product.name} for export`}
+                        checked={selectedIds.includes(item.id)}
+                        disabled={
+                          selectedIds.length >= 200 &&
+                          !selectedIds.includes(item.id)
+                        }
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setSelectedIds((current) =>
+                            checked
+                              ? current.length < 200 &&
+                                !current.includes(item.id)
+                                ? [...current, item.id]
+                                : current
+                              : current.filter((id) => id !== item.id),
+                          );
+                        }}
+                      />
+                    </td>
+                  ) : null}
                   <td className="p-4 font-medium">{item.product.name}</td>
                   <td className="p-4">{item.trackingMode}</td>
                   {canViewQuantity ? (
@@ -393,6 +450,7 @@ function InventoryListBody({
 export function InventoryList(props: {
   canAdjust: boolean;
   canViewQuantity: boolean;
+  canExport?: boolean;
 }) {
   return <InventoryListBody {...props} />;
 }

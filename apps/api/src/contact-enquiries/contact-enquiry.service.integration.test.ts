@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
 import { ConflictException } from '@nestjs/common';
-import { prisma } from '@mensah-rentals/database';
+import { prisma, runRbacSeed } from '@mensah-rentals/database';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ContactEnquiryService } from './contact-enquiry.service';
+import {
+  assignEnquiry,
+  enquiryAssignment,
+} from '../authorization/enquiry-assignment';
 
 const service = new ContactEnquiryService();
 const marker = randomUUID().replaceAll('-', '');
@@ -23,6 +27,10 @@ function input(operationId = randomUUID()) {
 }
 
 beforeAll(async () => {
+  await runRbacSeed(prisma);
+  const manager = await prisma.role.findUniqueOrThrow({
+    where: { name: 'ADMIN' },
+  });
   await prisma.user.create({
     data: {
       email: `contact-staff-${marker}@example.test`,
@@ -31,6 +39,7 @@ beforeAll(async () => {
       lastName: 'Reviewer',
       passwordHash: 'not-a-real-password-hash',
       status: 'ACTIVE',
+      roles: { create: { roleId: manager.id } },
     },
   });
 });
@@ -43,6 +52,58 @@ afterAll(async () => {
 });
 
 describe('contact enquiry persistence', () => {
+  it('keeps a new enquiry manager-only and revokes the former assignee after reassignment', async () => {
+    const submitted = await service.submit({
+      ...input(),
+      email: `assigned-contact-${marker}@example.test`,
+    });
+    const row = await prisma.contactEnquiry.findUniqueOrThrow({
+      where: { referenceNumber: submitted.referenceNumber! },
+    });
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { name: 'SALES_PERSON' },
+    });
+    const staff = await Promise.all(
+      ['a', 'b'].map((suffix) =>
+        prisma.user.create({
+          data: {
+            email: `contact-scope-${suffix}-${marker}@example.test`,
+            firstName: 'Contact',
+            lastName: `Sales ${suffix}`,
+            passwordHash: 'not-used',
+            status: 'ACTIVE',
+            roles: { create: { roleId: role.id } },
+          },
+        }),
+      ),
+    );
+    const [first, second] = staff as [
+      (typeof staff)[number],
+      (typeof staff)[number],
+    ];
+    await expect(service.get(row.id, first.id)).rejects.toThrow('not found');
+    await expect(
+      enquiryAssignment('contact', row.id, first.id),
+    ).rejects.toThrow('Only managers');
+    await expect(
+      assignEnquiry('contact', row.id, actorId, first.id),
+    ).resolves.toMatchObject({ assignedToUserId: first.id });
+    await expect(service.get(row.id, first.id)).resolves.toMatchObject({
+      id: row.id,
+    });
+    await expect(service.get(row.id, second.id)).rejects.toThrow('not found');
+    await expect(
+      service.updateStatus(row.id, second.id, {
+        status: 'READ',
+        operationId: randomUUID(),
+      }),
+    ).rejects.toThrow('not found');
+    await assignEnquiry('contact', row.id, actorId, second.id);
+    await expect(service.get(row.id, first.id)).rejects.toThrow('not found');
+    await expect(service.get(row.id, second.id)).resolves.toMatchObject({
+      id: row.id,
+    });
+  });
   it('stores one allowlisted enquiry and returns only a safe receipt', async () => {
     const before = await operationalCounts();
     const result = await service.submit(input());

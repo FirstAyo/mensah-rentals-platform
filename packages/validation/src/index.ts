@@ -372,6 +372,18 @@ export const apiEnvironmentSchema = z
       .string()
       .regex(/^[A-Za-z0-9_-]+$/)
       .default('mensah_staff_session'),
+    STAFF_INVITATION_TTL_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(10)
+      .max(10080)
+      .default(1440),
+    STAFF_RECOVERY_TTL_MINUTES: z.coerce
+      .number()
+      .int()
+      .min(5)
+      .max(120)
+      .default(30),
     STAFF_SESSION_TTL_HOURS: z.coerce
       .number()
       .int()
@@ -783,7 +795,7 @@ export const createProductSchema = z
   .object({
     ...productMutableFields,
     defaultUnitPriceCents:
-      productMutableFields.defaultUnitPriceCents.default(null),
+      productMutableFields.defaultUnitPriceCents.optional(),
     isActive: z.boolean().default(true),
   })
   .strict();
@@ -1032,12 +1044,16 @@ export type SubmitRentalChangeRequestInput = z.infer<
 export const updateRentalRequestAssignmentSchema = z
   .object({
     assigneeUserId: cuidParamSchema,
+    expectedAssigneeUserId: cuidParamSchema.nullable().optional(),
     expectedVersion: expectedReviewVersionSchema,
   })
   .strict();
 
 export const unassignRentalRequestSchema = z
-  .object({ expectedVersion: expectedReviewVersionSchema })
+  .object({
+    expectedVersion: expectedReviewVersionSchema,
+    expectedAssigneeUserId: cuidParamSchema.nullable().optional(),
+  })
   .strict();
 
 export const createRentalRequestInternalNoteSchema = z

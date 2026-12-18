@@ -150,15 +150,22 @@ function mapAdminCategory(category: SelectedCategory): AdminCategoryResponse {
   };
 }
 
-function mapAdminProduct(product: SelectedProduct): AdminProductResponse {
+function mapAdminProduct(
+  product: SelectedProduct,
+  includePrice: boolean,
+): AdminProductResponse {
   return {
     category: product.category,
     categoryId: product.categoryId,
     createdAt: product.createdAt.toISOString(),
-    defaultUnitPriceCents:
-      product.defaultUnitPriceCents === null
-        ? null
-        : safeMoneyNumber(product.defaultUnitPriceCents),
+    ...(includePrice
+      ? {
+          defaultUnitPriceCents:
+            product.defaultUnitPriceCents === null
+              ? null
+              : safeMoneyNumber(product.defaultUnitPriceCents),
+        }
+      : {}),
     description: product.description,
     descriptionDocument:
       (product.descriptionDocument as AdminProductResponse['descriptionDocument']) ??
@@ -474,6 +481,7 @@ export class CatalogueService {
 
   async listAdminProducts(
     query: ProductListQuery,
+    actorUserId?: string,
   ): Promise<PaginatedResponse<AdminProductResponse>> {
     const where = this.productWhere(query);
     const orderBy = [
@@ -490,21 +498,22 @@ export class CatalogueService {
         take: query.pageSize,
       }),
     ]);
+    const includePrice = await this.canReadPrice(actorUserId);
     return this.page(
-      items.map(mapAdminProduct),
+      items.map((item) => mapAdminProduct(item, includePrice)),
       query.page,
       query.pageSize,
       total,
     );
   }
 
-  async getAdminProduct(id: string) {
+  async getAdminProduct(id: string, actorUserId?: string) {
     const product = await this.repository.prisma.product.findFirst({
       select: productSelect,
       where: { id, deletedAt: null },
     });
     if (!product) throw new NotFoundException('Product not found');
-    return mapAdminProduct(product);
+    return mapAdminProduct(product, await this.canReadPrice(actorUserId));
   }
 
   async createProduct(input: CreateProductInput, actorUserId: string) {
@@ -512,6 +521,12 @@ export class CatalogueService {
       const id = await this.repository.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CATALOGUE_MUTATION_LOCK})`;
         await this.requireActorPermission(tx, actorUserId, 'product.create');
+        if (input.defaultUnitPriceCents !== undefined)
+          await this.requireActorPermission(
+            tx,
+            actorUserId,
+            'product.pricing.manage',
+          );
         const category = await tx.category.findFirst({
           where: { id: input.categoryId, deletedAt: null },
         });
@@ -532,14 +547,14 @@ export class CatalogueService {
             entityReference: product.slug,
             entityType: 'Product',
             metadata: {
-              defaultUnitPriceCents: input.defaultUnitPriceCents,
+              pricingConfigured: input.defaultUnitPriceCents != null,
             },
             summary: `Product ${product.name} created`,
           },
         });
         return product.id;
       });
-      return this.getAdminProduct(id);
+      return this.getAdminProduct(id, actorUserId);
     } catch (error) {
       this.rethrowConflict(error, 'That product slug is already in use.');
     }
@@ -554,6 +569,12 @@ export class CatalogueService {
       await this.repository.prisma.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CATALOGUE_MUTATION_LOCK})`;
         await this.requireActorPermission(tx, actorUserId, 'product.update');
+        if (input.defaultUnitPriceCents !== undefined)
+          await this.requireActorPermission(
+            tx,
+            actorUserId,
+            'product.pricing.manage',
+          );
         const current = await tx.product.findFirst({
           where: { id, deletedAt: null },
         });
@@ -587,18 +608,14 @@ export class CatalogueService {
               entityReference: input.slug,
               entityType: 'Product',
               metadata: {
-                previousDefaultUnitPriceCents:
-                  current.defaultUnitPriceCents === null
-                    ? null
-                    : safeMoneyNumber(current.defaultUnitPriceCents),
-                newDefaultUnitPriceCents: input.defaultUnitPriceCents,
+                pricingConfigured: input.defaultUnitPriceCents != null,
               },
               summary: `Default unit price updated for ${input.name}`,
             },
           });
         }
       });
-      return this.getAdminProduct(id);
+      return this.getAdminProduct(id, actorUserId);
     } catch (error) {
       this.rethrowConflict(error, 'That product slug is already in use.');
     }
@@ -1206,7 +1223,7 @@ export class CatalogueService {
         );
       await tx.product.update({ where: { id }, data: { isActive } });
     });
-    return this.getAdminProduct(id);
+    return this.getAdminProduct(id, actorUserId);
   }
 
   private page<T>(
@@ -1226,6 +1243,25 @@ export class CatalogueService {
     actorUserId: string,
     permission: string,
   ) {
+    if (!(await this.hasActorPermission(tx, actorUserId, permission)))
+      throw new ForbiddenException('Insufficient permissions');
+  }
+
+  private async canReadPrice(id?: string) {
+    return id
+      ? this.hasActorPermission(
+          this.repository.prisma,
+          id,
+          'product.pricing.view',
+        )
+      : false;
+  }
+
+  private async hasActorPermission(
+    tx: Prisma.TransactionClient,
+    actorUserId: string,
+    permission: string,
+  ) {
     const actor = await tx.user.findFirst({
       where: {
         id: actorUserId,
@@ -1240,7 +1276,7 @@ export class CatalogueService {
       },
       select: { id: true },
     });
-    if (!actor) throw new ForbiddenException('Insufficient permissions');
+    return !!actor;
   }
 
   private code(error: unknown): string | undefined {

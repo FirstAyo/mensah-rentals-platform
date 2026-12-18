@@ -9,7 +9,13 @@ import {
   validateMutation,
 } from './phase18-proxy-shared';
 
-const queryKeys = new Set(['page', 'pageSize', 'search', 'status']);
+const queryKeys = new Set([
+  'assignment',
+  'page',
+  'pageSize',
+  'search',
+  'status',
+]);
 
 export async function proxyContactEnquiries(
   request: Request,
@@ -21,6 +27,10 @@ export async function proxyContactEnquiries(
   const allowed =
     (segments.length === 0 && request.method === 'GET') ||
     (segments.length === 1 && isId && request.method === 'GET') ||
+    (segments.length === 2 &&
+      isId &&
+      action === 'assignment' &&
+      ['GET', 'PUT'].includes(request.method)) ||
     (segments.length === 2 &&
       isId &&
       action === 'status' &&
@@ -56,7 +66,7 @@ export async function proxyContactEnquiries(
     headers.set('Origin', adminMutationOrigin());
   }
   const path = id
-    ? `/admin/contact-enquiries/${encodeURIComponent(id)}${action ? '/status' : ''}`
+    ? `/admin/contact-enquiries/${encodeURIComponent(id)}${action ? `/${action}` : ''}`
     : '/admin/contact-enquiries';
   try {
     const upstream = await fetcher(safeApiUrl(path, query.toString()), {

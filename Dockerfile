@@ -76,6 +76,7 @@ RUN addgroup --system --gid 1001 nodejs \
     && mkdir -p /app/storage/media /app/.backup-status \
     && chown -R nestjs:nodejs /app/storage /app/.backup-status
 COPY --from=api-production-dependencies --chown=nestjs:nodejs /production/api ./
+COPY --from=builder --chown=nestjs:nodejs /workspace/apps/web/public/brand/logo-light.png ./brand/logo-light.png
 USER nestjs
 EXPOSE 4000
 CMD ["node", "dist/main.js"]

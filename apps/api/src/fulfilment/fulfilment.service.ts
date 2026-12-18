@@ -37,6 +37,7 @@ import type {
   UpdatePreparationInput,
 } from '@mensah-rentals/validation';
 import { checkoutFulfilmentSchema } from '@mensah-rentals/validation';
+import { liveAssignedSalesActor } from '../authorization/operational-scope';
 
 import {
   buildSelectableTextPdf,
@@ -124,8 +125,12 @@ export class FulfilmentService {
   ): Promise<AdminFulfilmentResponse> {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['fulfilment.view']);
-      const record = await tx.orderFulfilment.findUnique({
-        where: { rentalOrderId: orderId },
+      const assignee = await liveAssignedSalesActor(tx, actorId);
+      const record = await tx.orderFulfilment.findFirst({
+        where: {
+          rentalOrderId: orderId,
+          ...(assignee ? { rentalOrder: { assignedToUserId: assignee } } : {}),
+        },
         include: fulfilmentInclude,
       });
       if (!record) throw new NotFoundException('Fulfilment has not started');
@@ -136,7 +141,7 @@ export class FulfilmentService {
   async start(actorId: string, orderId: string, input: StartPreparationInput) {
     const payloadHash = this.hash({ action: 'start', orderId, ...input });
     const id = await this.mutate(async (tx) => {
-      await this.lockOrder(tx, orderId);
+      await this.lockOrder(tx, orderId, actorId);
       await this.requireActor(tx, actorId, ['fulfilment.prepare']);
       const replay = await this.replay(
         tx,
@@ -211,7 +216,7 @@ export class FulfilmentService {
   ) {
     const payloadHash = this.hash({ action: 'prepare', orderId, ...input });
     const id = await this.mutate(async (tx) => {
-      await this.lockOrder(tx, orderId);
+      await this.lockOrder(tx, orderId, actorId);
       await this.requireActor(tx, actorId, ['fulfilment.prepare']);
       const replay = await this.replay(
         tx,
@@ -362,7 +367,7 @@ export class FulfilmentService {
   ) {
     const payloadHash = this.hash({ action: 'ready', orderId, ...input });
     const id = await this.mutate(async (tx) => {
-      await this.lockOrder(tx, orderId);
+      await this.lockOrder(tx, orderId, actorId);
       await this.requireActor(tx, actorId, ['fulfilment.prepare']);
       const replay = await this.replay(
         tx,
@@ -427,7 +432,7 @@ export class FulfilmentService {
     input = checkoutFulfilmentSchema.parse(input);
     const payloadHash = this.hash({ action: 'checkout', orderId, ...input });
     const id = await this.mutate(async (tx) => {
-      await this.lockOrder(tx, orderId);
+      await this.lockOrder(tx, orderId, actorId);
       await this.requireActor(tx, actorId, [
         'fulfilment.checkout',
         'fulfilment.handoff',
@@ -847,7 +852,11 @@ export class FulfilmentService {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['active_rental.view']);
       const now = new Date();
+      const assignee = await liveAssignedSalesActor(tx, actorId);
       const where: Prisma.ActiveRentalWhereInput = {
+        ...(assignee
+          ? { AND: [{ rentalOrder: { assignedToUserId: assignee } }] }
+          : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.overdue === true ? { expectedReturnAt: { lt: now } } : {}),
         ...(query.overdue === false ? { expectedReturnAt: { gte: now } } : {}),
@@ -919,8 +928,12 @@ export class FulfilmentService {
   ): Promise<AdminActiveRentalDetailResponse> {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['active_rental.view']);
-      const row = await tx.activeRental.findUnique({
-        where: { id },
+      const assignee = await liveAssignedSalesActor(tx, actorId);
+      const row = await tx.activeRental.findFirst({
+        where: {
+          id,
+          ...(assignee ? { rentalOrder: { assignedToUserId: assignee } } : {}),
+        },
         include: {
           rentalOrder: true,
           items: {
@@ -975,10 +988,17 @@ export class FulfilmentService {
     orderId: string,
     kind: 'picking' | 'handoff' | 'active-rental',
   ) {
-    await prisma.$transaction((tx) =>
-      this.requireActor(tx, actorId, ['fulfilment.view', 'fulfilment.pdf']),
-    );
-    const fulfilment = await this.getByOrder(orderId);
+    const fulfilment = await prisma.$transaction(async (tx) => {
+      await this.requireActor(tx, actorId, [
+        'fulfilment.view',
+        'fulfilment.pdf',
+      ]);
+      return this.getByOrder(
+        tx,
+        orderId,
+        await liveAssignedSalesActor(tx, actorId),
+      );
+    });
     const lines = [
       `Order: ${fulfilment.rentalOrder.orderNumber}`,
       `Status: ${fulfilment.status}`,
@@ -1117,9 +1137,16 @@ export class FulfilmentService {
     if (!record) throw new NotFoundException('Fulfilment not found');
     return this.map(record);
   }
-  private async getByOrder(orderId: string) {
-    const record = await prisma.orderFulfilment.findUnique({
-      where: { rentalOrderId: orderId },
+  private async getByOrder(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    assignee?: string,
+  ) {
+    const record = await tx.orderFulfilment.findFirst({
+      where: {
+        rentalOrderId: orderId,
+        ...(assignee ? { rentalOrder: { assignedToUserId: assignee } } : {}),
+      },
       include: fulfilmentInclude,
     });
     if (!record) throw new NotFoundException('Fulfilment not found');
@@ -1255,10 +1282,15 @@ export class FulfilmentService {
     if (!actor || required.some((permission) => !keys.has(permission)))
       throw new ForbiddenException('Insufficient permissions');
   }
-  private async lockOrder(tx: Prisma.TransactionClient, id: string) {
+  private async lockOrder(
+    tx: Prisma.TransactionClient,
+    id: string,
+    actorId: string,
+  ) {
+    const assignee = await liveAssignedSalesActor(tx, actorId);
     const rows = await tx.$queryRaw<
       Array<{ id: string }>
-    >`SELECT "id" FROM "RentalOrder" WHERE "id"=${id} FOR UPDATE`;
+    >`SELECT "id" FROM "RentalOrder" WHERE "id"=${id} ${assignee ? Prisma.sql`AND "assignedToUserId"=${assignee}` : Prisma.empty} FOR UPDATE`;
     if (!rows.length) throw new NotFoundException('Rental order not found');
   }
   private async lockReservation(tx: Prisma.TransactionClient, id: string) {

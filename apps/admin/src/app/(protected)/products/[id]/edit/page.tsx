@@ -5,12 +5,19 @@ export default async function EditProductPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireStaffPermission('product.update');
+  const actor = await requireStaffPermission('product.update');
   const { id } = await params;
   return (
     <>
       <h1 className="mb-6 text-3xl font-semibold">Edit product</h1>
-      <CatalogueForm id={id} resource="products" />
+      <CatalogueForm
+        id={id}
+        resource="products"
+        canManagePricing={[
+          'product.pricing.view',
+          'product.pricing.manage',
+        ].every((permission) => actor.permissionKeys.includes(permission))}
+      />
     </>
   );
 }

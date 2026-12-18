@@ -26,6 +26,7 @@ import {
   Send,
   Files,
   Images,
+  Users,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -156,6 +157,22 @@ const links = [
     feature: 'OPERATIONAL_REPORTING',
   },
   {
+    href: '/team',
+    icon: Users,
+    label: 'Team',
+    permission: 'user.view',
+  },
+  {
+    href: '/team/assignments',
+    icon: ClipboardList,
+    label: 'My Assignments',
+    anyPermission: [
+      'maintenance.view',
+      'inspection.view',
+      'operations.assignment.view',
+    ],
+  },
+  {
     href: '/settings/features',
     icon: Settings,
     label: 'Settings',
@@ -192,6 +209,8 @@ export function AdminShell({
   const visible = links.filter(
     (item) =>
       (!('permission' in item) || permissions.has(item.permission)) &&
+      (!('anyPermission' in item) ||
+        item.anyPermission.some((key) => permissions.has(key))) &&
       (!('feature' in item) ||
         (features.get(item.feature as PlatformFeatureKey)?.available ?? false)),
   );

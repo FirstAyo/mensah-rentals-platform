@@ -53,10 +53,12 @@ function FormBody({
   id,
   resource,
   canManageMedia = false,
+  canManagePricing = false,
 }: {
   id?: string;
   resource: 'categories' | 'products';
   canManageMedia?: boolean;
+  canManagePricing?: boolean;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -69,10 +71,10 @@ function FormBody({
     register,
     handleSubmit,
     reset,
-    formState: { isSubmitting },
+    formState: { dirtyFields, isSubmitting },
   } = useForm<Values>({ defaultValues: defaults });
   const detail = useQuery<AdminCategoryResponse | AdminProductResponse>({
-    queryKey: [resource, id],
+    queryKey: [resource, id, canManagePricing],
     enabled: Boolean(id),
     queryFn: async () => {
       const response = await fetch(`/api/catalogue/${resource}/${id}`);
@@ -116,7 +118,7 @@ function FormBody({
         ? {
             categoryId: record.categoryId,
             defaultUnitPrice:
-              record.defaultUnitPriceCents === null
+              record.defaultUnitPriceCents == null
                 ? ''
                 : (record.defaultUnitPriceCents / 100).toFixed(2),
             isFeatured: record.isFeatured,
@@ -149,10 +151,17 @@ function FormBody({
       }
       payload = parsed.data;
     } else {
-      const defaultUnitPriceCents = values.defaultUnitPrice.trim()
-        ? parseCadToCents(values.defaultUnitPrice)
-        : null;
-      if (values.defaultUnitPrice.trim() && defaultUnitPriceCents === null) {
+      const includePrice =
+        canManagePricing && (!id || dirtyFields.defaultUnitPrice);
+      const defaultUnitPriceCents =
+        includePrice && values.defaultUnitPrice.trim()
+          ? parseCadToCents(values.defaultUnitPrice)
+          : null;
+      if (
+        includePrice &&
+        values.defaultUnitPrice.trim() &&
+        defaultUnitPriceCents === null
+      ) {
         setError('Enter a valid non-negative default unit price in CAD.');
         return;
       }
@@ -169,7 +178,7 @@ function FormBody({
         });
       const candidate = {
         categoryId: values.categoryId,
-        defaultUnitPriceCents,
+        ...(includePrice ? { defaultUnitPriceCents } : {}),
         name: values.name,
         slug: values.slug,
         shortDescription: values.shortDescription,
@@ -272,19 +281,21 @@ function FormBody({
                 <span>Rental unit</span>
                 <input className={field} {...register('rentalUnit')} />
               </label>
-              <label className="space-y-2">
-                <span>Default unit price (CAD, internal only)</span>
-                <input
-                  className={field}
-                  inputMode="decimal"
-                  placeholder="Optional, for example 25.00"
-                  {...register('defaultUnitPrice')}
-                />
-                <span className="block text-xs text-muted-foreground">
-                  Prefills new quote lines. Staff can override it; customers
-                  never see this catalogue default.
-                </span>
-              </label>
+              {canManagePricing ? (
+                <label className="space-y-2">
+                  <span>Default unit price (CAD, internal only)</span>
+                  <input
+                    className={field}
+                    inputMode="decimal"
+                    placeholder="Optional, for example 25.00"
+                    {...register('defaultUnitPrice')}
+                  />
+                  <span className="block text-xs text-muted-foreground">
+                    Prefills new quote lines. Staff can override it; customers
+                    never see this catalogue default.
+                  </span>
+                </label>
+              ) : null}
             </div>
             <label className="block space-y-2">
               <span>Short description</span>
@@ -395,6 +406,7 @@ export function CatalogueForm(props: {
   id?: string;
   resource: 'categories' | 'products';
   canManageMedia?: boolean;
+  canManagePricing?: boolean;
 }) {
   return <FormBody {...props} />;
 }

@@ -1,5 +1,8 @@
 # Mensah Rentals Platform
 
+Phase 19.3 staff access, assignment scope and inventory exports are described in
+the [rollout checks](docs/phase-19-3-rollout.md). This work has not been deployed.
+
 Phase 19.2.4 category discovery, category presentation, rich Product descriptions, and approved branding are documented in [docs/category-discovery-and-rich-products.md](docs/category-discovery-and-rich-products.md).
 
 Phase 19.2 adds a premium company Homepage, a revisioned managed-media [Gallery](docs/gallery.md), an accessible Rentals mega menu, and the default launch [Cart email-enquiry workflow](docs/cart-email-enquiries.md). The four controlled service types are Film Production, Events & Festivals, Corporate Functions, and Private Functions. Email enquiry mode preserves the complete advanced Rental Request platform and creates no reservation or inventory change.

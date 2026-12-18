@@ -10,12 +10,14 @@ import { AuthorizationService } from './authorization.service';
 
 const editorRole = {
   id: 'role-editor',
+  isSystem: true,
   name: 'EDITOR',
   displayName: 'Editor',
   permissions: [{ permission: { key: 'product.view' } }],
 };
 const superRole = {
   id: 'role-super',
+  isSystem: true,
   name: 'SUPER_ADMIN',
   displayName: 'Super Admin',
   permissions: [
@@ -25,14 +27,16 @@ const superRole = {
   ],
 };
 
-function createRoleAssignmentHarness(activeSuperAdmins = 2) {
+const adminRole = { ...editorRole, id: 'role-admin', name: 'ADMIN' };
+
+function createRoleAssignmentHarness(actorRole = 'SUPER_ADMIN') {
   const targetRoleIds = new Set<string>();
   const actorKeys = new Set([
     'user.role.manage',
     'role.super_admin.manage',
     'product.view',
   ]);
-  const roles = [editorRole, superRole];
+  const roles = [editorRole, superRole, adminRole];
   const target = () => ({
     id: 'target-user',
     status: 'ACTIVE',
@@ -42,6 +46,7 @@ function createRoleAssignmentHarness(activeSuperAdmins = 2) {
   });
   const transaction = {
     $executeRaw: vi.fn(),
+    platformAuditEvent: { create: vi.fn() },
     role: {
       findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
         roles.filter(({ id }) => where.id.in.includes(id)),
@@ -49,11 +54,12 @@ function createRoleAssignmentHarness(activeSuperAdmins = 2) {
       findUnique: vi.fn(),
     },
     user: {
-      count: vi.fn(async () => activeSuperAdmins),
       findFirst: vi.fn(async () => ({
         roles: [
           {
             role: {
+              isSystem: true,
+              name: actorRole,
               permissions: [...actorKeys].map((key) => ({
                 permission: { key },
               })),
@@ -109,7 +115,10 @@ function createRoleAssignmentHarness(activeSuperAdmins = 2) {
   return { actorKeys, service, targetRoleIds, transaction };
 }
 
-function createPermissionHarness(roleName = 'ADMIN') {
+function createPermissionHarness(
+  roleName = 'CUSTOM',
+  actorRole = 'SUPER_ADMIN',
+) {
   const assignedPermissionIds = new Set<string>();
   const actorKeys = new Set(['role.manage_permissions', 'product.view']);
   const permission = {
@@ -119,16 +128,18 @@ function createPermissionHarness(roleName = 'ADMIN') {
     key: 'product.view',
   };
   const role = {
+    _count: { users: 0 },
     createdAt: new Date('2026-07-18T00:00:00.000Z'),
     description: null,
     displayName: roleName === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin',
     id: 'target-role',
-    isSystem: true,
+    isSystem: roleName !== 'CUSTOM',
     name: roleName,
     updatedAt: new Date('2026-07-18T00:00:00.000Z'),
   };
   const transaction = {
     $executeRaw: vi.fn(),
+    platformAuditEvent: { create: vi.fn() },
     permission: {
       findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
         where.id.in.includes(permission.id) ? [permission] : [],
@@ -154,6 +165,8 @@ function createPermissionHarness(roleName = 'ADMIN') {
         roles: [
           {
             role: {
+              isSystem: true,
+              name: actorRole,
               permissions: [...actorKeys].map((key) => ({
                 permission: { key },
               })),
@@ -186,6 +199,22 @@ function createPermissionHarness(roleName = 'ADMIN') {
 }
 
 describe('AuthorizationService role assignments', () => {
+  it('allows Admin to manage lower roles but blocks peers and self changes', async () => {
+    const harness = createRoleAssignmentHarness('ADMIN');
+    await harness.service.replaceUserRoles('actor', 'target-user', [
+      editorRole.id,
+    ]);
+    await expect(
+      harness.service.replaceUserRoles('actor', 'target-user', [adminRole.id]),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      harness.service.replaceUserRoles('actor', 'actor', [editorRole.id]),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    harness.targetRoleIds.add(adminRole.id);
+    await expect(
+      harness.service.removeUserRole('actor', 'target-user', editorRole.id),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
   it('assigns and removes a role without duplicate effective assignments', async () => {
     const harness = createRoleAssignmentHarness();
     const assigned = await harness.service.replaceUserRoles(
@@ -210,17 +239,19 @@ describe('AuthorizationService role assignments', () => {
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('prevents removal of the last active SUPER_ADMIN', async () => {
-    const harness = createRoleAssignmentHarness(1);
+  it('prevents Owner removal even by an Owner', async () => {
+    const harness = createRoleAssignmentHarness();
     harness.targetRoleIds.add(superRole.id);
     await expect(
       harness.service.removeUserRole('actor', 'target-user', superRole.id),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      harness.service.replaceUserRoles('actor', 'target-user', []),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('requires the owner permission to change SUPER_ADMIN assignment', async () => {
+  it('blocks Owner grants through ordinary role editing', async () => {
     const harness = createRoleAssignmentHarness();
-    harness.actorKeys.delete('role.super_admin.manage');
     await expect(
       harness.service.replaceUserRoles('actor', 'target-user', [superRole.id]),
     ).rejects.toBeInstanceOf(ForbiddenException);
@@ -244,6 +275,16 @@ describe('AuthorizationService role assignments', () => {
 });
 
 describe('AuthorizationService role permissions', () => {
+  it('blocks a non-Owner with the permission and protects other system roles', async () => {
+    const admin = createPermissionHarness('CUSTOM', 'ADMIN');
+    const owner = createPermissionHarness('ADMIN');
+    await expect(
+      admin.service.replaceRolePermissions('actor', 'target-role', []),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      owner.service.replaceRolePermissions('actor', 'target-role', []),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
   it('replaces role permissions and returns the new safe detail', async () => {
     const harness = createPermissionHarness();
     const result = await harness.service.replaceRolePermissions(

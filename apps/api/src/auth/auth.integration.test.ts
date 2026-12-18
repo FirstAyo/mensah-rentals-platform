@@ -60,10 +60,17 @@ class InMemoryAuthRepository extends AuthRepository {
     loggedInAt: Date;
     tokenHash: string;
     userId: string;
-  }): Promise<ValidStaffSession> {
+    staffSessionVersion: number;
+    verifiedPasswordHash: string;
+  }): Promise<ValidStaffSession | null> {
     if (!this.user || this.user.id !== input.userId) {
       throw new Error('Test user not found');
     }
+    if (
+      this.user.staffSessionVersion !== input.staffSessionVersion ||
+      this.user.passwordHash !== input.verifiedPasswordHash
+    )
+      return null;
 
     this.user = { ...this.user, lastLoginAt: input.loggedInAt };
     const safeUser = this.safeUser(this.user);
@@ -173,6 +180,7 @@ describe('staff authentication HTTP flow', () => {
       lastLoginAt: null,
       lastName: 'Member',
       passwordHash,
+      staffSessionVersion: 0,
       roles:
         permissionKeys.length === 0
           ? []

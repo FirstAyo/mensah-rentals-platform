@@ -159,12 +159,15 @@ function DetailBody({
 
   async function assign(values: AssignmentFormValues) {
     if (isAssigning) return;
+    const expectedAssigneeUserId = detail.data?.assignedTo?.id ?? null;
     const candidate = values.assigneeUserId
       ? updateRentalRequestAssignmentSchema.safeParse({
           assigneeUserId: values.assigneeUserId,
+          expectedAssigneeUserId,
           expectedVersion: detail.data?.reviewVersion,
         })
       : unassignRentalRequestSchema.safeParse({
+          expectedAssigneeUserId,
           expectedVersion: detail.data?.reviewVersion,
         });
     if (!candidate.success) {
@@ -509,9 +512,7 @@ function DetailBody({
               Assignment coordinates staff work. It does not approve the
               request.
             </p>
-            {canAssign &&
-            (request.status === 'SUBMITTED' ||
-              request.status === 'UNDER_REVIEW') ? (
+            {canAssign && request.status !== 'REJECTED' ? (
               <form
                 className="mt-4 space-y-3"
                 onSubmit={assignmentForm.handleSubmit(assign)}

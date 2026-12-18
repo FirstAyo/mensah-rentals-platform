@@ -27,6 +27,7 @@ import { ContactEnquiryModule } from './contact-enquiries/contact-enquiry.module
 import { PublicPagesModule } from './public-pages/public-pages.module';
 import { CartEnquiryModule } from './cart-enquiries/cart-enquiry.module';
 import { GalleryModule } from './gallery/gallery.module';
+import { StaffLifecycleModule } from './staff-lifecycle/staff-lifecycle.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { GalleryModule } from './gallery/gallery.module';
     PublicPagesModule,
     CartEnquiryModule,
     GalleryModule,
+    StaffLifecycleModule,
   ],
   controllers: [HealthController],
   providers: [DatabaseService, HealthService],

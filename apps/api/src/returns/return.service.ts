@@ -37,6 +37,7 @@ import type {
   ReturnVersionCommandInput,
 } from '@mensah-rentals/validation';
 import { recordReturnSchema } from '@mensah-rentals/validation';
+import { liveAssignedSalesActor } from '../authorization/operational-scope';
 
 import {
   buildOfficialCustomerFormPdf,
@@ -154,7 +155,7 @@ export class ReturnService {
       ...input,
     });
     const returnId = await this.mutate(async (tx) => {
-      await this.lockActiveRental(tx, activeRentalId);
+      await this.lockActiveRental(tx, activeRentalId, actorId);
       await this.requireActor(tx, actorId, ['return.create', 'return.inspect']);
       const replay = await tx.rentalReturnOperation.findUnique({
         where: { operationId: input.operationId },
@@ -529,13 +530,17 @@ export class ReturnService {
   ): Promise<AdminRentalReturnResponse | ReturnIntakeDraft> {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['return.view']);
-      const existing = await tx.rentalReturn.findUnique({
-        where: { activeRentalId },
+      const assignee = await liveAssignedSalesActor(tx, actorId);
+      const existing = await tx.rentalReturn.findFirst({
+        where: { activeRentalId, ...this.assignedReturn(assignee) },
         include: returnInclude,
       });
       if (existing) return this.mapReturn(existing);
-      const active = await tx.activeRental.findUnique({
-        where: { id: activeRentalId },
+      const active = await tx.activeRental.findFirst({
+        where: {
+          id: activeRentalId,
+          ...(assignee ? { rentalOrder: { assignedToUserId: assignee } } : {}),
+        },
         include: {
           rentalOrder: true,
           items: {
@@ -598,6 +603,7 @@ export class ReturnService {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['return.view']);
       const where: Prisma.RentalReturnWhereInput = {
+        ...this.assignedReturn(await liveAssignedSalesActor(tx, actorId)),
         ...(query.status ? { status: query.status } : {}),
         ...(query.search
           ? {
@@ -674,8 +680,11 @@ export class ReturnService {
   ): Promise<AdminRentalReturnResponse> {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['return.view']);
-      const row = await tx.rentalReturn.findUnique({
-        where: { id: returnId },
+      const row = await tx.rentalReturn.findFirst({
+        where: {
+          id: returnId,
+          ...this.assignedReturn(await liveAssignedSalesActor(tx, actorId)),
+        },
         include: returnInclude,
       });
       if (!row) throw new NotFoundException('Rental return not found');
@@ -712,7 +721,7 @@ export class ReturnService {
       ...input,
     });
     const issueId = await this.mutate(async (tx) => {
-      await this.lockReturn(tx, returnId);
+      await this.lockReturn(tx, returnId, actorId);
       await this.requireActor(tx, actorId, ['rental_issue.update']);
       const rentalReturn = await tx.rentalReturn.findUnique({
         where: { id: returnId },
@@ -790,7 +799,9 @@ export class ReturnService {
   ): Promise<AdminRentalIssueListResponse> {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['rental_issue.view']);
+      const assignee = await liveAssignedSalesActor(tx, actorId);
       const where: Prisma.RentalIssueWhereInput = {
+        ...(assignee ? { rentalReturn: this.assignedReturn(assignee) } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.type ? { type: query.type } : {}),
         ...(query.search
@@ -848,8 +859,12 @@ export class ReturnService {
   ): Promise<AdminRentalIssueResponse> {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['rental_issue.view']);
-      const issue = await tx.rentalIssue.findUnique({
-        where: { id: issueId },
+      const assignee = await liveAssignedSalesActor(tx, actorId);
+      const issue = await tx.rentalIssue.findFirst({
+        where: {
+          id: issueId,
+          ...(assignee ? { rentalReturn: this.assignedReturn(assignee) } : {}),
+        },
         include: this.issueInclude(),
       });
       if (!issue) throw new NotFoundException('Rental issue not found');
@@ -873,7 +888,7 @@ export class ReturnService {
         select: { rentalReturnId: true },
       });
       if (!issueRoot) throw new NotFoundException('Rental issue not found');
-      await this.lockReturn(tx, issueRoot.rentalReturnId);
+      await this.lockReturn(tx, issueRoot.rentalReturnId, actorId);
       await this.requireActor(tx, actorId, [
         'rental_issue.resolve',
         'return.reconcile',
@@ -1032,8 +1047,11 @@ export class ReturnService {
   ) {
     const snapshot = await prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['return.view', 'return.pdf']);
-      const row = await tx.rentalReturn.findUnique({
-        where: { id: returnId },
+      const row = await tx.rentalReturn.findFirst({
+        where: {
+          id: returnId,
+          ...this.assignedReturn(await liveAssignedSalesActor(tx, actorId)),
+        },
         include: returnInclude,
       });
       if (!row) throw new NotFoundException('Rental return not found');
@@ -1068,8 +1086,11 @@ export class ReturnService {
   async officialPdf(actorId: string, returnId: string) {
     const row = await prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['return.view', 'return.pdf']);
-      const found = await tx.rentalReturn.findUnique({
-        where: { id: returnId },
+      const found = await tx.rentalReturn.findFirst({
+        where: {
+          id: returnId,
+          ...this.assignedReturn(await liveAssignedSalesActor(tx, actorId)),
+        },
         select: officialReturnSelect,
       });
       if (!found) throw new NotFoundException('Rental return not found');
@@ -1148,7 +1169,7 @@ export class ReturnService {
   ) {
     const payloadHash = this.hash({ action, returnId, ...input });
     await this.mutate(async (tx) => {
-      await this.lockReturn(tx, returnId);
+      await this.lockReturn(tx, returnId, actorId);
       await this.requireActor(
         tx,
         actorId,
@@ -1538,14 +1559,47 @@ export class ReturnService {
       throw new ForbiddenException('Insufficient permissions');
   }
 
-  private async lockActiveRental(tx: Prisma.TransactionClient, id: string) {
+  private assignedReturn(assignee?: string): Prisma.RentalReturnWhereInput {
+    return assignee
+      ? { activeRental: { rentalOrder: { assignedToUserId: assignee } } }
+      : {};
+  }
+
+  private async lockActiveRental(
+    tx: Prisma.TransactionClient,
+    id: string,
+    actorId: string,
+  ) {
+    const assignee = await liveAssignedSalesActor(tx, actorId);
+    if (assignee) {
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT a."id" FROM "ActiveRental" a JOIN "RentalOrder" o ON a."rentalOrderId" = o."id"
+        WHERE a."id" = ${id} AND o."assignedToUserId" = ${assignee} FOR UPDATE OF a FOR SHARE OF o
+      `;
+      if (!rows.length) throw new NotFoundException('Active rental not found');
+      return;
+    }
     const rows = await tx.$queryRaw<
       Array<{ id: string }>
     >`SELECT "id" FROM "ActiveRental" WHERE "id"=${id} FOR UPDATE`;
     if (!rows.length) throw new NotFoundException('Active rental not found');
   }
 
-  private async lockReturn(tx: Prisma.TransactionClient, id: string) {
+  private async lockReturn(
+    tx: Prisma.TransactionClient,
+    id: string,
+    actorId: string,
+  ) {
+    const assignee = await liveAssignedSalesActor(tx, actorId);
+    if (assignee) {
+      const rows = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT r."id" FROM "RentalReturn" r JOIN "ActiveRental" a ON r."activeRentalId" = a."id"
+        JOIN "RentalOrder" o ON a."rentalOrderId" = o."id"
+        WHERE r."id" = ${id} AND o."assignedToUserId" = ${assignee} FOR UPDATE OF r FOR SHARE OF o
+      `;
+      if (!rows.length) throw new NotFoundException('Rental return not found');
+      return;
+    }
     const rows = await tx.$queryRaw<
       Array<{ id: string }>
     >`SELECT "id" FROM "RentalReturn" WHERE "id"=${id} FOR UPDATE`;

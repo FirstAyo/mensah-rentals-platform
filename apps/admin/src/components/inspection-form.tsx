@@ -55,7 +55,7 @@ export function InspectionForm({
         );
     });
     if (canAssign)
-      void fetch('/api/maintenance/staff?pageSize=100', {
+      void fetch('/api/maintenance/staff?pageSize=100&target=inspection', {
         cache: 'no-store',
       }).then(async (response) => {
         if (response.ok) setStaff(maintenanceStaffItems(await response.json()));

@@ -42,6 +42,7 @@ import {
   type UnassignMaintenanceWorkOrderInput,
   type UpdateMaintenanceWorkOrderInput,
 } from '@mensah-rentals/validation';
+import { z } from 'zod';
 
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
@@ -276,6 +277,32 @@ export class AdminEquipmentInspectionController {
     @Param('id', new RentalOrderZodPipe(cuidParamSchema)) id: string,
   ) {
     return this.maintenance.inspection(actor.id, id);
+  }
+
+  @Get(':id/assignment')
+  @RequirePermissions('inspection.view', 'maintenance.assign')
+  getAssignment(
+    @CurrentStaffUser() actor: StaffUserResponse,
+    @Param('id', new RentalOrderZodPipe(cuidParamSchema)) id: string,
+  ) {
+    return this.maintenance.inspectionAssignment(actor.id, id);
+  }
+
+  @Post(':id/assignment')
+  @RequirePermissions('inspection.view', 'maintenance.assign')
+  setAssignment(
+    @CurrentStaffUser() actor: StaffUserResponse,
+    @Param('id', new RentalOrderZodPipe(cuidParamSchema)) id: string,
+    @Body(
+      new RentalOrderZodPipe(
+        equipmentInspectionActionSchema.extend({
+          assigneeUserId: z.string().cuid().nullable(),
+        }),
+      ),
+    )
+    input: EquipmentInspectionActionInput & { assigneeUserId: string | null },
+  ) {
+    return this.maintenance.assignInspection(actor.id, id, input);
   }
 
   @Post(':id/start')

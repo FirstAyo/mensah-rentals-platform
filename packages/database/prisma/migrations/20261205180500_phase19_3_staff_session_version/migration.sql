@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "staffSessionVersion" INTEGER NOT NULL DEFAULT 0;

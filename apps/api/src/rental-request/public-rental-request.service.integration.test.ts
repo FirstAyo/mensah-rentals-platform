@@ -602,7 +602,7 @@ describe('guest rental requests against PostgreSQL', () => {
       operationId: randomUUID(),
       tax: { name: 'No tax', rateBasisPoints: 0 },
       terms: 'Formal change fixture terms.',
-      validUntil: '2026-12-01T12:00:00.000Z',
+      validUntil: new Date(Date.now() + 86_400_000).toISOString(),
     };
     const quote = await quotes.createFirst(actor, request.id, quoteInput);
     const revision = quote.revisions[0]!;

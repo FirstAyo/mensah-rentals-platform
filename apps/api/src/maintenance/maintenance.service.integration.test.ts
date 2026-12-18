@@ -289,6 +289,54 @@ describe('maintenance service against PostgreSQL', () => {
     ).rejects.toThrow('already assigned');
   });
 
+  it('reassigns a scheduled inspection with history and revokes the old assignee', async () => {
+    const role = await prisma.role.findUniqueOrThrow({
+      where: { name: 'STAFF' },
+    });
+    const user = await prisma.user.create({
+      data: {
+        email: `inspection-employee-${suffix}@example.test`,
+        firstName: 'Inspection',
+        lastName: 'Staff',
+        passwordHash: 'unused',
+        status: 'ACTIVE',
+        roles: { create: { roleId: role.id } },
+      },
+    });
+    const target = await bulk('Assignment inspection', 1);
+    const inspection = (await maintenance.createInspection(actorId, {
+      operationId: randomUUID(),
+      type: 'ROUTINE',
+      inventoryId: target.id,
+      quantity: 1,
+      scheduledFor: new Date(Date.now() + 60_000).toISOString(),
+    })) as { id: string; version: number };
+    await expect(
+      maintenance.inspection(user.id, inspection.id),
+    ).rejects.toThrow('not found');
+    const assignment = await maintenance.assignInspection(
+      actorId,
+      inspection.id,
+      {
+        operationId: randomUUID(),
+        expectedVersion: inspection.version,
+        assigneeUserId: user.id,
+      },
+    );
+    expect(assignment.history).toHaveLength(1);
+    await expect(
+      maintenance.inspection(user.id, inspection.id),
+    ).resolves.toMatchObject({ id: inspection.id });
+    await maintenance.assignInspection(actorId, inspection.id, {
+      operationId: randomUUID(),
+      expectedVersion: assignment.version,
+      assigneeUserId: null,
+    });
+    await expect(
+      maintenance.inspection(user.id, inspection.id),
+    ).rejects.toThrow('not found');
+  });
+
   it('keeps maintenance records out of public catalogue DTOs', async () => {
     const page = await catalogue.listPublicProducts({
       page: 1,

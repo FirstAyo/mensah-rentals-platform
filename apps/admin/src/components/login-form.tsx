@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   staffLoginSchema,
   type StaffLoginInput,
@@ -14,6 +15,7 @@ const GENERIC_LOGIN_ERROR = 'Unable to sign in with those credentials.';
 
 export function LoginForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
   const {
     formState: { errors, isSubmitting },
@@ -38,6 +40,7 @@ export function LoginForm() {
       return;
     }
 
+    queryClient.clear();
     router.replace('/');
     router.refresh();
   });

@@ -1,5 +1,10 @@
 # Development Roadmap
 
+## Phase 19.3 — staff access and internal inventory exports
+
+See [Phase 19.3 rollout checks](phase-19-3-rollout.md). Expanded operational
+assignment coverage and full release verification remain staging gates.
+
 ## Phase 19.2 — premium company experience and launch enquiries
 
 Implemented foundation: four controlled service experiences, revisioned Gallery CMS/public pages, featured Homepage Gallery, accessible Rentals category navigation, authoritative `EMAIL_INQUIRY`/`PLATFORM_REQUEST` switching, durable structured Cart enquiries and company-email outbox, Admin review, RBAC, SEO, backup/transfer coverage, and guarded tests. The advanced rental platform remains intact.

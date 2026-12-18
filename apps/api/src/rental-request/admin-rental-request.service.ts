@@ -30,6 +30,10 @@ import type {
   UpdateRentalRequestAssignmentInput,
   UpdateRentalRequestReviewStateInput,
 } from '@mensah-rentals/validation';
+import {
+  assignedSalesActor,
+  requireRequestAssignment,
+} from '../authorization/operational-scope';
 
 const INVENTORY_CONTEXT_NOTICE =
   'Current internal inventory context only. Date-based booking conflicts are not yet calculated. No inventory is reserved by this review.';
@@ -167,6 +171,9 @@ export class AdminRentalRequestService {
     query: AdminRentalRequestListQuery,
   ): Promise<PaginatedResponse<AdminRentalRequestSummaryResponse>> {
     const where: Prisma.RentalRequestWhereInput = {
+      ...(assignedSalesActor(actor)
+        ? { AND: [{ assignedToUserId: actor.id }] }
+        : {}),
       ...(query.search
         ? {
             OR: [
@@ -254,7 +261,7 @@ export class AdminRentalRequestService {
     id: string,
   ): Promise<AdminRentalRequestDetailResponse> {
     const request = await prisma.rentalRequest.findUnique({
-      where: { id },
+      where: { id, assignedToUserId: assignedSalesActor(actor) },
       select: detailSelect,
     });
     if (!request) throw new NotFoundException('Rental request not found');
@@ -336,13 +343,17 @@ export class AdminRentalRequestService {
     input: UpdateRentalRequestAssignmentInput,
   ) {
     await prisma.$transaction(async (tx) => {
-      await this.requireActor(tx, actor.id, [
+      const scoped = await this.requireActor(tx, actor.id, [
         'rental_request.view',
         'rental_request.assign',
       ]);
+      if (scoped) throw new ForbiddenException('Managers assign requests');
       const request = await this.lockRequest(tx, id);
       this.requireVersion(request.reviewVersion, input.expectedVersion);
-      this.requireOpenReview(request.status);
+      const increment = this.requireAssignmentState(
+        request,
+        input.expectedAssigneeUserId,
+      );
       if (request.assignedToUserId === input.assigneeUserId)
         throw new ConflictException('Request is already assigned to this user');
       const assignee = await tx.user.findFirst({
@@ -371,7 +382,7 @@ export class AdminRentalRequestService {
         data: {
           assignedAt: new Date(),
           assignedToUserId: input.assigneeUserId,
-          reviewVersion: { increment: 1 },
+          ...(increment ? { reviewVersion: { increment: 1 } } : {}),
         },
       });
       await tx.rentalRequestActivity.create({
@@ -395,13 +406,17 @@ export class AdminRentalRequestService {
     input: UnassignRentalRequestInput,
   ) {
     await prisma.$transaction(async (tx) => {
-      await this.requireActor(tx, actor.id, [
+      const scoped = await this.requireActor(tx, actor.id, [
         'rental_request.view',
         'rental_request.assign',
       ]);
+      if (scoped) throw new ForbiddenException('Managers assign requests');
       const request = await this.lockRequest(tx, id);
       this.requireVersion(request.reviewVersion, input.expectedVersion);
-      this.requireOpenReview(request.status);
+      const increment = this.requireAssignmentState(
+        request,
+        input.expectedAssigneeUserId,
+      );
       if (!request.assignedToUserId)
         throw new ConflictException('Request is not currently assigned');
       await tx.rentalRequest.update({
@@ -409,7 +424,7 @@ export class AdminRentalRequestService {
         data: {
           assignedAt: null,
           assignedToUserId: null,
-          reviewVersion: { increment: 1 },
+          ...(increment ? { reviewVersion: { increment: 1 } } : {}),
         },
       });
       await tx.rentalRequestActivity.create({
@@ -424,10 +439,17 @@ export class AdminRentalRequestService {
     return this.detail(actor, id);
   }
 
-  async notes(id: string): Promise<AdminRentalRequestNoteResponse[]> {
+  async notes(
+    id: string,
+    assignee?: string,
+  ): Promise<AdminRentalRequestNoteResponse[]> {
     await this.ensureRequest(id);
+    await requireRequestAssignment(id, assignee);
     const notes = await prisma.rentalRequestInternalNote.findMany({
-      where: { rentalRequestId: id },
+      where: {
+        rentalRequestId: id,
+        rentalRequest: { assignedToUserId: assignee },
+      },
       select: noteSelect,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 100,
@@ -442,11 +464,12 @@ export class AdminRentalRequestService {
   ): Promise<AdminRentalRequestNoteResponse> {
     try {
       const noteId = await prisma.$transaction(async (tx) => {
-        await this.requireActor(tx, actor.id, [
+        const assignee = await this.requireActor(tx, actor.id, [
           'rental_request.view',
           'rental_request.update',
         ]);
         await this.lockRequest(tx, id);
+        await requireRequestAssignment(id, assignee, tx);
         const replay = await tx.rentalRequestInternalNote.findUnique({
           where: { operationId: input.operationId },
           select: {
@@ -493,6 +516,7 @@ export class AdminRentalRequestService {
       return this.getNote(noteId);
     } catch (error) {
       if (this.code(error) !== 'P2002') throw error;
+      await requireRequestAssignment(id, assignedSalesActor(actor));
       const replay = await prisma.rentalRequestInternalNote.findUnique({
         where: { operationId: input.operationId },
         select: { ...noteSelect, authorUserId: true, rentalRequestId: true },
@@ -516,11 +540,12 @@ export class AdminRentalRequestService {
     input: UpdateRentalRequestReviewStateInput,
   ) {
     await prisma.$transaction(async (tx) => {
-      await this.requireActor(tx, actor.id, [
+      const assignee = await this.requireActor(tx, actor.id, [
         'rental_request.view',
         'rental_request.update',
       ]);
       const request = await this.lockRequest(tx, id);
+      await requireRequestAssignment(id, assignee, tx);
       this.requireVersion(request.reviewVersion, input.expectedVersion);
       if (
         request.status !== RentalRequestStatus.SUBMITTED &&
@@ -552,10 +577,17 @@ export class AdminRentalRequestService {
     return this.detail(actor, id);
   }
 
-  async activity(id: string): Promise<AdminRentalRequestActivityResponse[]> {
+  async activity(
+    id: string,
+    assignee?: string,
+  ): Promise<AdminRentalRequestActivityResponse[]> {
     await this.ensureRequest(id);
+    await requireRequestAssignment(id, assignee);
     const activity = await prisma.rentalRequestActivity.findMany({
-      where: { rentalRequestId: id },
+      where: {
+        rentalRequestId: id,
+        rentalRequest: { assignedToUserId: assignee },
+      },
       select: activitySelect,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 200,
@@ -618,6 +650,8 @@ export class AdminRentalRequestService {
           select: {
             role: {
               select: {
+                name: true,
+                isSystem: true,
                 permissions: {
                   select: { permission: { select: { key: true } } },
                 },
@@ -634,6 +668,10 @@ export class AdminRentalRequestService {
     );
     if (!actor || permissions.some((permission) => !keys.has(permission)))
       throw new ForbiddenException('Insufficient permissions');
+    return assignedSalesActor({
+      id: actorId,
+      roles: actor.roles.map(({ role }) => role),
+    });
   }
 
   private async lockRequest(tx: Prisma.TransactionClient, id: string) {
@@ -654,15 +692,25 @@ export class AdminRentalRequestService {
       );
   }
 
-  private requireOpenReview(status: RentalRequestStatus) {
+  private requireAssignmentState(
+    request: { status: RentalRequestStatus; assignedToUserId: string | null },
+    expected?: string | null,
+  ) {
+    if (request.status === RentalRequestStatus.REJECTED)
+      throw new ConflictException('Rejected requests cannot be reassigned');
+    const reviewIsClosed =
+      request.status === RentalRequestStatus.APPROVED ||
+      request.status === RentalRequestStatus.PARTIALLY_APPROVED;
     if (
-      status !== RentalRequestStatus.SUBMITTED &&
-      status !== RentalRequestStatus.RE_REVIEW_REQUIRED &&
-      status !== RentalRequestStatus.UNDER_REVIEW
-    )
+      (reviewIsClosed || expected !== undefined) &&
+      request.assignedToUserId !== expected
+    ) {
       throw new ConflictException(
-        'Assignment cannot change after a rental request decision',
+        'The assignment changed. Refresh and try again.',
       );
+    }
+    // Approved decisions must keep their recorded review version.
+    return !reviewIsClosed;
   }
 
   private async ensureRequest(id: string) {

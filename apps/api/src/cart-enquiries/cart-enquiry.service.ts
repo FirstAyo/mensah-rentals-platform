@@ -21,6 +21,8 @@ import type {
   SubmitCartEnquiryInput,
   UpdateCartEnquiryStatusInput,
 } from '@mensah-rentals/validation';
+import { scopedEnquiryMutation } from '../authorization/enquiry-assignment';
+import { liveAssignedSalesActor } from '../authorization/operational-scope';
 
 import {
   OutboundEmailDeliveryService,
@@ -185,8 +187,15 @@ export class CartEnquiryService {
 
   async list(
     query: CartEnquiryListQuery,
+    assignee?: string,
   ): Promise<AdminCartEnquiryListResponse> {
     const where: Prisma.CartEnquiryWhereInput = {
+      ...(assignee ? { AND: [{ assignedToUserId: assignee }] } : {}),
+      ...(query.assignment === 'UNASSIGNED'
+        ? { assignedToUserId: null }
+        : query.assignment === 'ASSIGNED'
+          ? { assignedToUserId: { not: null } }
+          : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.deliveryStatus
         ? {
@@ -245,10 +254,10 @@ export class CartEnquiryService {
     };
   }
 
-  async get(id: string): Promise<AdminCartEnquiryResponse> {
-    const enquiry = await prisma.cartEnquiry.findUnique({
+  async get(id: string, assignee?: string): Promise<AdminCartEnquiryResponse> {
+    const enquiry = await prisma.cartEnquiry.findFirst({
       include: detailInclude,
-      where: { id },
+      where: { id, ...(assignee ? { assignedToUserId: assignee } : {}) },
     });
     if (!enquiry) throw new NotFoundException('Cart enquiry was not found');
     const delivery = enquiry.outboundEmails[0];
@@ -286,6 +295,7 @@ export class CartEnquiryService {
   ): Promise<AdminCartEnquiryResponse> {
     const payloadHash = this.hash({ id, status: input.status });
     await prisma.$transaction(async (tx) => {
+      await scopedEnquiryMutation(tx, 'cart', id, actorUserId);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cart-enquiry-status:${id}`}))`;
       const sourceKey = `cart-enquiry-status:${input.operationId}`;
       const replay = await tx.platformAuditEvent.findUnique({
@@ -323,7 +333,10 @@ export class CartEnquiryService {
         },
       });
     });
-    return this.get(id);
+    const assignee = await prisma.$transaction((tx) =>
+      liveAssignedSalesActor(tx, actorUserId),
+    );
+    return this.get(id, assignee);
   }
 
   async retryDelivery(
@@ -333,6 +346,7 @@ export class CartEnquiryService {
   ): Promise<AdminCartEnquiryResponse> {
     const payloadHash = this.hash({ id });
     const emailId = await prisma.$transaction(async (tx) => {
+      await scopedEnquiryMutation(tx, 'cart', id, actorUserId);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`cart-enquiry-retry:${id}`}))`;
       const sourceKey = `cart-enquiry-email-retry:${operationId}`;
       const replay = await tx.platformAuditEvent.findUnique({
@@ -389,7 +403,10 @@ export class CartEnquiryService {
       return email.id;
     });
     if (emailId) await this.delivery.attempt(emailId);
-    return this.get(id);
+    const assignee = await prisma.$transaction((tx) =>
+      liveAssignedSalesActor(tx, actorUserId),
+    );
+    return this.get(id, assignee);
   }
 
   private summary(enquiry: Detail): AdminCartEnquirySummaryResponse {

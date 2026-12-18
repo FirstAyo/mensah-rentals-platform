@@ -10,6 +10,7 @@ import { AuditModule } from '../audit/audit.module';
 import { AuditService } from '../audit/audit.service';
 import { AuthModule } from '../auth/auth.module';
 import { AuthService } from '../auth/auth.service';
+import { FeatureSettingsService } from '../feature-settings/feature-settings.service';
 import { SystemStatusModule } from '../system/system-status.module';
 import { SystemStatusService } from '../system/system-status.service';
 import { ReportingModule } from './reporting.module';
@@ -103,6 +104,8 @@ describe('Phase 18 HTTP authorization boundaries', () => {
       })
       .overrideProvider(ReportingService)
       .useValue(reporting)
+      .overrideProvider(FeatureSettingsService)
+      .useValue({ assertAvailable: vi.fn() })
       .overrideProvider(AuditService)
       .useValue(audit)
       .overrideProvider(SystemStatusService)
@@ -142,6 +145,44 @@ describe('Phase 18 HTTP authorization boundaries', () => {
       .expect(200);
     expect(reporting.rentalRequests).toHaveBeenCalledOnce();
   });
+
+  it.each(['STAFF', 'SALES_PERSON'])(
+    'blocks %s bypass through broad reports, exports, and audit permissions',
+    async (name) => {
+      current = {
+        ...base,
+        roles: [{ displayName: name, id: 'scoped-role', name }],
+        permissionKeys: [
+          'report.view',
+          'report.export',
+          'maintenance.view',
+          'inspection.view',
+          'audit_log.view',
+          'audit_log.export',
+        ],
+      };
+      const server = request(app.getHttpServer());
+      await server
+        .get('/admin/reports/overview')
+        .set('Cookie', cookie)
+        .expect(403);
+      await server
+        .get('/admin/reports/maintenance')
+        .set('Cookie', cookie)
+        .expect(403);
+      await server
+        .post('/admin/reports/maintenance/export')
+        .set('Cookie', cookie)
+        .set('Origin', 'http://localhost:3001')
+        .send({ preset: 'LAST_30_DAYS' })
+        .expect(403);
+      await server
+        .get('/admin/audit/PLATFORM/audit-id')
+        .set('Cookie', cookie)
+        .expect(403);
+      expect(reporting.maintenance).not.toHaveBeenCalled();
+    },
+  );
 
   it('denies exports to view-only staff and observes live permission changes', async () => {
     const send = () =>

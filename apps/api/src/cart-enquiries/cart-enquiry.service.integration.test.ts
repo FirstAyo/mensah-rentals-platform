@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { prisma } from '@mensah-rentals/database';
+import { prisma, runRbacSeed } from '@mensah-rentals/database';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { PublicCartService } from '../cart/public-cart.service';
@@ -46,6 +46,10 @@ function input(operationId = randomUUID()) {
 }
 
 beforeAll(async () => {
+  await runRbacSeed(prisma);
+  const manager = await prisma.role.findUniqueOrThrow({
+    where: { name: 'ADMIN' },
+  });
   await prisma.customerWorkflowSetting.upsert({
     create: { id: 'customer-workflow', mode: 'EMAIL_INQUIRY' },
     update: { mode: 'EMAIL_INQUIRY' },
@@ -71,6 +75,7 @@ beforeAll(async () => {
       lastName: 'Reviewer',
       passwordHash: 'not-a-real-password-hash',
       status: 'ACTIVE',
+      roles: { create: { roleId: manager.id } },
     },
   });
   actorId = actor.id;

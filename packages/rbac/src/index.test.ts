@@ -12,7 +12,8 @@ describe('RBAC catalogue', () => {
     expect(new Set(SYSTEM_ROLES.map(({ name }) => name)).size).toBe(
       SYSTEM_ROLES.length,
     );
-    expect(PERMISSION_CATALOGUE).toHaveLength(108);
+    expect(PERMISSION_CATALOGUE).toHaveLength(112);
+    expect(SYSTEM_ROLES).toHaveLength(5);
   });
   it('grants SUPER_ADMIN every seeded permission', () => {
     expect(DEFAULT_ROLE_PERMISSION_KEYS.SUPER_ADMIN).toEqual(
@@ -61,9 +62,23 @@ describe('RBAC catalogue', () => {
     expect(DEFAULT_ROLE_PERMISSION_KEYS.ADMIN).not.toContain(
       'role.super_admin.manage',
     );
-    expect(DEFAULT_ROLE_PERMISSION_KEYS.ADMIN).not.toContain(
+    expect(DEFAULT_ROLE_PERMISSION_KEYS.ADMIN).toContain('user.role.manage');
+  });
+
+  it('keeps commercial, export, and stock-change permissions out of warehouse Staff', () => {
+    expect(DEFAULT_ROLE_PERMISSION_KEYS.STAFF).toContain('maintenance.view');
+    expect(DEFAULT_ROLE_PERMISSION_KEYS.STAFF).toContain('inspection.perform');
+    for (const key of [
+      'product.pricing.view',
+      'inventory.export',
+      'inventory.adjust',
+      'order.view',
+      'quote.view',
       'user.role.manage',
-    );
+      'report.export',
+      'fulfilment.checkout',
+    ])
+      expect(DEFAULT_ROLE_PERMISSION_KEYS.STAFF).not.toContain(key);
   });
   it('grants return authority by least privilege', () => {
     expect(DEFAULT_ROLE_PERMISSION_KEYS.ADMIN).toContain('return.complete');

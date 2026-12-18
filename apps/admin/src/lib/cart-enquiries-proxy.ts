@@ -10,6 +10,7 @@ import {
 } from './phase18-proxy-shared';
 
 const queryKeys = new Set([
+  'assignment',
   'page',
   'pageSize',
   'search',
@@ -38,8 +39,13 @@ export async function proxyCartEnquiries(
     area === 'email' &&
     action === 'retry' &&
     request.method === 'POST';
+  const isAssignment =
+    segments.length === 2 &&
+    isId &&
+    area === 'assignment' &&
+    ['GET', 'PUT'].includes(request.method);
 
-  if (!isList && !isDetail && !isStatus && !isRetry)
+  if (!isList && !isDetail && !isStatus && !isRetry && !isAssignment)
     return Response.json(
       { message: 'Cart enquiry route not allowed' },
       { status: 404, headers: privateHeaders() },

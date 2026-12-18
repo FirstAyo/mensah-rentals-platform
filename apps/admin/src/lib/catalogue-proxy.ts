@@ -82,6 +82,7 @@ export async function proxyCatalogue(
     return new Response(upstream.body, {
       status: upstream.status,
       headers: {
+        'Cache-Control': 'private, no-store',
         'Content-Type':
           upstream.headers.get('content-type') ?? 'application/json',
       },

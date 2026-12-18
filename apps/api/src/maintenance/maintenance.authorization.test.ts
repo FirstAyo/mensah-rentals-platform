@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, it, vi } from 'vitest';
 
 import { AuthModule } from '../auth/auth.module';
 import { AuthService } from '../auth/auth.service';
+import { FeatureSettingsService } from '../feature-settings/feature-settings.service';
 import { MaintenanceModule } from './maintenance.module';
 import { MaintenanceService } from './maintenance.service';
 
@@ -85,6 +86,8 @@ describe('maintenance HTTP authorization', () => {
       })
       .overrideProvider(MaintenanceService)
       .useValue(service)
+      .overrideProvider(FeatureSettingsService)
+      .useValue({ assertAvailable: vi.fn() })
       .compile();
     app = module.createNestApplication();
     app.use(cookieParser());

@@ -33,6 +33,10 @@ import {
 
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
 import { ZodBodyPipe } from '../auth/zod-body.pipe';
+import {
+  assignedSalesActor,
+  requireRequestAssignment,
+} from '../authorization/operational-scope';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
 import { RequireFeature } from '../feature-settings/requires-feature.decorator';
 import { AdminRentalRequestNoStoreInterceptor } from './admin-rental-request-no-store.interceptor';
@@ -65,32 +69,40 @@ export class AdminRentalRequestController {
 
   @Get(':id/revisions')
   @RequirePermissions('rental_request_revision.view')
-  revisionsList(@Param('id', new ZodBodyPipe(cuidParamSchema)) id: string) {
+  async revisionsList(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
+  ) {
+    await requireRequestAssignment(id, assignedSalesActor(actor));
     return this.revisions.list(id);
   }
 
   @Get(':id/revisions/:revisionId')
   @RequirePermissions('rental_request_revision.view')
-  revisionDetail(
+  async revisionDetail(
     @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
     @Param('revisionId', new ZodBodyPipe(cuidParamSchema)) revisionId: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
   ) {
+    await requireRequestAssignment(id, assignedSalesActor(actor));
     return this.revisions.detail(id, revisionId);
   }
 
   @Get(':id/revisions/:revisionId/comparison')
   @RequirePermissions('rental_request_revision.view')
-  revisionComparison(
+  async revisionComparison(
     @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
     @Param('revisionId', new ZodBodyPipe(cuidParamSchema)) revisionId: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
   ) {
+    await requireRequestAssignment(id, assignedSalesActor(actor));
     return this.revisions.comparison(id, revisionId);
   }
 
   @Get('assignees')
   @RequirePermissions('rental_request.view', 'rental_request.assign')
-  assignees() {
-    return this.requests.assignees();
+  assignees(@CurrentStaffUser() actor: StaffUserResponse) {
+    return assignedSalesActor(actor) ? [] : this.requests.assignees();
   }
 
   @Get(':id')
@@ -104,14 +116,22 @@ export class AdminRentalRequestController {
 
   @Get(':id/decision')
   @RequirePermissions('rental_request.view')
-  decision(@Param('id', new ZodBodyPipe(cuidParamSchema)) id: string) {
-    return this.decisions.current(id);
+  async decision(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
+  ) {
+    await requireRequestAssignment(id, assignedSalesActor(actor));
+    return this.decisions.current(id, actor.id);
   }
 
   @Get(':id/decisions')
   @RequirePermissions('rental_request.view')
-  decisionHistory(@Param('id', new ZodBodyPipe(cuidParamSchema)) id: string) {
-    return this.decisions.history(id);
+  async decisionHistory(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
+  ) {
+    await requireRequestAssignment(id, assignedSalesActor(actor));
+    return this.decisions.history(id, actor.id);
   }
 
   @Post(':id/decisions/approve')
@@ -171,8 +191,11 @@ export class AdminRentalRequestController {
 
   @Get(':id/notes')
   @RequirePermissions('rental_request.view')
-  notes(@Param('id', new ZodBodyPipe(cuidParamSchema)) id: string) {
-    return this.requests.notes(id);
+  notes(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
+  ) {
+    return this.requests.notes(id, assignedSalesActor(actor));
   }
 
   @Post(':id/notes')
@@ -199,7 +222,10 @@ export class AdminRentalRequestController {
 
   @Get(':id/activity')
   @RequirePermissions('rental_request.view')
-  activity(@Param('id', new ZodBodyPipe(cuidParamSchema)) id: string) {
-    return this.requests.activity(id);
+  activity(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() actor: StaffUserResponse,
+  ) {
+    return this.requests.activity(id, assignedSalesActor(actor));
   }
 }

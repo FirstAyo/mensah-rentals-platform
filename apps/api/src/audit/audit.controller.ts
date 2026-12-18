@@ -16,6 +16,7 @@ import type { PermissionKey } from '@mensah-rentals/rbac';
 import type { StaffUserResponse } from '@mensah-rentals/types';
 
 import { CurrentStaffUser } from '../auth/current-staff-user.decorator';
+import { requireUnscopedOperations } from '../authorization/operational-scope';
 import { RequirePermissions } from '../authorization/require-permissions.decorator';
 import { PrivateNoStoreInterceptor } from '../common/private-no-store.interceptor';
 import type { CorrelatedRequest } from '../common/request-correlation';
@@ -38,16 +39,22 @@ export class AuditController {
 
   @Get()
   @RequirePermissions('audit_log.view')
-  list(@Query(new AuditValidationPipe(auditQuerySchema)) query: AuditQuery) {
+  list(
+    @CurrentStaffUser() actor: StaffUserResponse,
+    @Query(new AuditValidationPipe(auditQuerySchema)) query: AuditQuery,
+  ) {
+    requireUnscopedOperations(actor.roles);
     return this.audit.list(query);
   }
 
   @Get(':source/:id')
   @RequirePermissions('audit_log.view')
   detail(
+    @CurrentStaffUser() actor: StaffUserResponse,
     @Param(new AuditValidationPipe(auditDetailParamSchema))
     param: AuditDetailParam,
   ) {
+    requireUnscopedOperations(actor.roles);
     return this.audit.detail(param);
   }
 
@@ -59,6 +66,7 @@ export class AuditController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ) {
+    requireUnscopedOperations(actor.roles);
     let result;
     try {
       result = await this.audit.export(

@@ -26,6 +26,7 @@ import {
   UserStatus,
   prisma,
 } from '@mensah-rentals/database';
+import { isWarehouseScoped } from '../authorization/operational-scope';
 
 type JsonObject = Record<string, unknown>;
 
@@ -38,6 +39,7 @@ export interface MaintenanceListInput {
   type?: string;
   source?: MaintenanceWorkOrderSource;
   assignedToUserId?: string;
+  unassigned?: boolean;
   inventoryId?: string;
   inventoryItemId?: string;
   overdue?: boolean;
@@ -52,6 +54,7 @@ export interface InspectionListInput {
   status?: EquipmentInspectionStatus;
   type?: EquipmentInspectionType;
   assignedToUserId?: string;
+  unassigned?: boolean;
   inventoryId?: string;
   inventoryItemId?: string;
   overdue?: boolean;
@@ -188,6 +191,23 @@ const ACTIVE_INSPECTION_STATUSES: EquipmentInspectionStatus[] = [
   EquipmentInspectionStatus.IN_PROGRESS,
 ];
 
+function eligibleAssignee(
+  target: 'work-order' | 'inspection',
+): Prisma.UserWhereInput {
+  const keys =
+    target === 'inspection'
+      ? ['inspection.view', 'inspection.perform']
+      : ['maintenance.view', 'maintenance.update'];
+  return {
+    status: UserStatus.ACTIVE,
+    AND: keys.map((key) => ({
+      roles: {
+        some: { role: { permissions: { some: { permission: { key } } } } },
+      },
+    })),
+  };
+}
+
 @Injectable()
 export class MaintenanceService {
   async listWorkOrders(
@@ -195,16 +215,19 @@ export class MaintenanceService {
     query: MaintenanceListInput,
   ): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
-      await this.requireActor(tx, actorId, ['maintenance.view']);
+      const scoped = await this.requireActor(tx, actorId, ['maintenance.view']);
       const now = new Date();
       const where: Prisma.MaintenanceWorkOrderWhereInput = {
+        ...(scoped ? { AND: { assignedStaffUserId: actorId } } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.priority ? { priority: query.priority as never } : {}),
         ...(query.type ? { type: query.type as never } : {}),
         ...(query.source ? { source: query.source } : {}),
-        ...(query.assignedToUserId
-          ? { assignedStaffUserId: query.assignedToUserId }
-          : {}),
+        ...(query.unassigned === true
+          ? { assignedStaffUserId: null }
+          : query.assignedToUserId
+            ? { assignedStaffUserId: query.assignedToUserId }
+            : {}),
         ...(query.inventoryId ? { inventoryId: query.inventoryId } : {}),
         ...(query.inventoryItemId
           ? { inventoryItemId: query.inventoryItemId }
@@ -260,7 +283,7 @@ export class MaintenanceService {
         }),
       ]);
       return this.page(
-        rows.map((row) => this.mapWorkOrder(row)),
+        rows.map((row) => this.mapWorkOrder(row, scoped ? actorId : undefined)),
         query,
         total,
       );
@@ -269,8 +292,8 @@ export class MaintenanceService {
 
   async workOrder(actorId: string, id: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
-      await this.requireActor(tx, actorId, ['maintenance.view']);
-      return this.loadWorkOrder(tx, id);
+      const scoped = await this.requireActor(tx, actorId, ['maintenance.view']);
+      return this.loadWorkOrder(tx, id, scoped ? actorId : undefined);
     });
   }
 
@@ -529,7 +552,7 @@ export class MaintenanceService {
   ): Promise<unknown> {
     const payloadHash = this.hash({ action: 'NOTE', id, ...input });
     await this.mutate(async (tx) => {
-      await this.lockWorkOrder(tx, id);
+      const row = await this.lockAndLoadWorkOrder(tx, id);
       const replay = await this.authorizeAndReplay(
         tx,
         actorId,
@@ -537,9 +560,9 @@ export class MaintenanceService {
         input.operationId,
         payloadHash,
         'workOrderId',
+        row,
       );
       if (replay) return;
-      const row = await tx.maintenanceWorkOrder.findUnique({ where: { id } });
       this.requireWorkOrderVersion(row, input.expectedVersion);
       if (!ACTIVE_WORK_ORDER_STATUSES.includes(row!.status))
         throw new ConflictException(
@@ -591,6 +614,7 @@ export class MaintenanceService {
         input.operationId,
         payloadHash,
         'workOrderId',
+        row,
       );
       if (replay) return;
       this.requireWorkOrderVersion(row, input.expectedVersion);
@@ -663,6 +687,7 @@ export class MaintenanceService {
         input.operationId,
         payloadHash,
         'workOrderId',
+        row,
       );
       if (replay) return;
       this.requireWorkOrderVersion(row, input.expectedVersion);
@@ -737,13 +762,16 @@ export class MaintenanceService {
     query: InspectionListInput,
   ): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
-      await this.requireActor(tx, actorId, ['inspection.view']);
+      const scoped = await this.requireActor(tx, actorId, ['inspection.view']);
       const where: Prisma.EquipmentInspectionWhereInput = {
+        ...(scoped ? { AND: { assignedStaffUserId: actorId } } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.type ? { type: query.type } : {}),
-        ...(query.assignedToUserId
-          ? { assignedStaffUserId: query.assignedToUserId }
-          : {}),
+        ...(query.unassigned === true
+          ? { assignedStaffUserId: null }
+          : query.assignedToUserId
+            ? { assignedStaffUserId: query.assignedToUserId }
+            : {}),
         ...(query.inventoryId ? { inventoryId: query.inventoryId } : {}),
         ...(query.inventoryItemId
           ? { inventoryItemId: query.inventoryItemId }
@@ -799,7 +827,7 @@ export class MaintenanceService {
         }),
       ]);
       return this.page(
-        rows.map((row) => this.mapInspection(row)),
+        rows.map((row) => this.mapInspection(row, scoped)),
         query,
         total,
       );
@@ -808,9 +836,107 @@ export class MaintenanceService {
 
   async inspection(actorId: string, id: string): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
-      await this.requireActor(tx, actorId, ['inspection.view']);
-      return this.loadInspection(tx, id);
+      const scoped = await this.requireActor(tx, actorId, ['inspection.view']);
+      return this.loadInspection(tx, id, scoped ? actorId : undefined);
     });
+  }
+
+  async inspectionAssignment(actorId: string, id: string) {
+    return prisma.$transaction(async (tx) => {
+      if (
+        await this.requireActor(tx, actorId, [
+          'inspection.view',
+          'maintenance.assign',
+        ])
+      )
+        throw new ForbiddenException('Managers assign inspections');
+      const row = await tx.equipmentInspection.findUnique({
+        where: { id },
+        select: { assignedStaffUserId: true, version: true },
+      });
+      if (!row) throw new NotFoundException('Equipment inspection not found');
+      const candidates = await tx.user.findMany({
+        where: eligibleAssignee('inspection'),
+        select: { id: true, firstName: true, lastName: true },
+        orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }, { id: 'asc' }],
+      });
+      const history = await tx.platformAuditEvent.findMany({
+        where: {
+          entityType: 'EQUIPMENT_INSPECTION',
+          entityId: id,
+          action: 'INSPECTION_ASSIGNMENT_CHANGED',
+        },
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        take: 20,
+        select: {
+          id: true,
+          occurredAt: true,
+          summary: true,
+          actor: { select: { firstName: true, lastName: true } },
+        },
+      });
+      return {
+        assignedToUserId: row.assignedStaffUserId,
+        version: row.version,
+        candidates,
+        history,
+      };
+    });
+  }
+
+  async assignInspection(
+    actorId: string,
+    id: string,
+    input: OperationInput & { assigneeUserId: string | null },
+  ) {
+    await this.mutate(async (tx) => {
+      if (
+        await this.requireActor(tx, actorId, [
+          'inspection.view',
+          'maintenance.assign',
+        ])
+      )
+        throw new ForbiddenException('Managers assign inspections');
+      const row = await this.lockAndLoadInspection(tx, id);
+      this.requireInspectionVersion(row, input.expectedVersion);
+      if (row.status !== 'SCHEDULED' && row.status !== 'IN_PROGRESS')
+        throw new ConflictException(
+          'A completed inspection cannot be reassigned',
+        );
+      if (row.assignedStaffUserId === input.assigneeUserId) return;
+      if (input.assigneeUserId)
+        await this.requireActiveAssignee(
+          tx,
+          input.assigneeUserId,
+          'inspection',
+        );
+      await tx.equipmentInspection.update({
+        where: { id },
+        data: {
+          assignedStaffUserId: input.assigneeUserId,
+          version: { increment: 1 },
+        },
+      });
+      await tx.platformAuditEvent.create({
+        data: {
+          domain: 'MAINTENANCE',
+          action: 'INSPECTION_ASSIGNMENT_CHANGED',
+          actorUserId: actorId,
+          entityReference: row.inspectionNumber,
+          entityType: 'EQUIPMENT_INSPECTION',
+          entityId: id,
+          sourceKey: `inspection-assignment:${input.operationId}`,
+          summary: input.assigneeUserId
+            ? 'Inspection assignment changed.'
+            : 'Inspection unassigned.',
+          metadata: {
+            previousAssigneeUserId: row.assignedStaffUserId,
+            assigneeUserId: input.assigneeUserId,
+          },
+        },
+      });
+    });
+    return this.inspectionAssignment(actorId, id);
   }
 
   async createInspection(
@@ -841,7 +967,11 @@ export class MaintenanceService {
       if (input.assignedStaffUserId)
         await Promise.all([
           this.requireActor(tx, actorId, ['maintenance.assign']),
-          this.requireActiveAssignee(tx, input.assignedStaffUserId),
+          this.requireActiveAssignee(
+            tx,
+            input.assignedStaffUserId,
+            'inspection',
+          ),
         ]);
       if (input.type === EquipmentInspectionType.POST_MAINTENANCE) {
         const workOrder = await tx.maintenanceWorkOrder.findUnique({
@@ -914,6 +1044,7 @@ export class MaintenanceService {
         input.operationId,
         payloadHash,
         'inspectionId',
+        row,
       );
       if (replay) return;
       this.requireInspectionVersion(row, input.expectedVersion);
@@ -1038,6 +1169,7 @@ export class MaintenanceService {
         input.operationId,
         payloadHash,
         'inspectionId',
+        row,
       );
       if (replay) return;
       this.requireInspectionVersion(row, input.expectedVersion);
@@ -1084,22 +1216,17 @@ export class MaintenanceService {
 
   async assignees(
     actorId: string,
-    query: { search?: string; pageSize: number },
+    query: {
+      search?: string;
+      pageSize: number;
+      target?: 'work-order' | 'inspection';
+    },
   ): Promise<unknown> {
     return prisma.$transaction(async (tx) => {
       await this.requireActor(tx, actorId, ['maintenance.assign']);
       const users = await tx.user.findMany({
         where: {
-          status: UserStatus.ACTIVE,
-          roles: {
-            some: {
-              role: {
-                permissions: {
-                  some: { permission: { key: 'maintenance.update' } },
-                },
-              },
-            },
-          },
+          ...eligibleAssignee(query.target ?? 'work-order'),
           ...(query.search
             ? {
                 OR: [
@@ -1306,6 +1433,7 @@ export class MaintenanceService {
         input.operationId,
         payloadHash,
         'inspectionId',
+        row,
       );
       if (replay) return;
       this.requireInspectionVersion(row, input.expectedVersion);
@@ -1450,6 +1578,7 @@ export class MaintenanceService {
         input.operationId,
         payloadHash,
         'workOrderId',
+        row,
       );
       if (replay) return;
       this.requireWorkOrderVersion(row, input.expectedVersion);
@@ -1949,8 +2078,17 @@ export class MaintenanceService {
     operationId: string,
     payloadHash: string,
     target: 'workOrderId' | 'inspectionId',
+    record?: { assignedStaffUserId: string | null },
   ) {
-    await this.requireActor(tx, actorId, permissions);
+    const scoped = await this.requireActor(tx, actorId, permissions);
+    if (scoped && !record)
+      throw new ForbiddenException('This operation requires unscoped access');
+    if (scoped)
+      await this.requireActor(tx, actorId, [
+        target === 'workOrderId' ? 'maintenance.view' : 'inspection.view',
+      ]);
+    if (scoped && record?.assignedStaffUserId !== actorId)
+      throw new NotFoundException('Maintenance record not found');
     const replay = await tx.maintenanceOperation.findUnique({
       where: { operationId },
     });
@@ -1989,25 +2127,33 @@ export class MaintenanceService {
     );
     if (required.some((key) => !keys.has(key)))
       throw new ForbiddenException('Insufficient permissions');
+    const scoped = isWarehouseScoped(actor.roles.map(({ role }) => role));
+    if (
+      scoped &&
+      required.some(
+        (key) =>
+          ![
+            'maintenance.view',
+            'maintenance.update',
+            'maintenance.note',
+            'inspection.view',
+            'inspection.perform',
+          ].includes(key),
+      )
+    )
+      throw new ForbiddenException('This operation requires unscoped access');
+    return scoped;
   }
 
   private async requireActiveAssignee(
     tx: Prisma.TransactionClient,
     id: string,
+    target: 'work-order' | 'inspection' = 'work-order',
   ) {
     const user = await tx.user.findFirst({
       where: {
         id,
-        status: UserStatus.ACTIVE,
-        roles: {
-          some: {
-            role: {
-              permissions: {
-                some: { permission: { key: 'maintenance.update' } },
-              },
-            },
-          },
-        },
+        ...eligibleAssignee(target),
       },
     });
     if (!user)
@@ -2067,25 +2213,33 @@ export class MaintenanceService {
       throw new ConflictException('Inspection changed. Refresh and try again.');
   }
 
-  private async loadWorkOrder(tx: Prisma.TransactionClient, id: string) {
+  private async loadWorkOrder(
+    tx: Prisma.TransactionClient,
+    id: string,
+    assigneeId?: string,
+  ) {
     const row = await tx.maintenanceWorkOrder.findUnique({
-      where: { id },
+      where: { id, ...(assigneeId ? { assignedStaffUserId: assigneeId } : {}) },
       include: workOrderInclude,
     });
     if (!row) throw new NotFoundException('Maintenance work order not found');
-    return this.mapWorkOrder(row);
+    return this.mapWorkOrder(row, assigneeId);
   }
 
-  private async loadInspection(tx: Prisma.TransactionClient, id: string) {
+  private async loadInspection(
+    tx: Prisma.TransactionClient,
+    id: string,
+    assigneeId?: string,
+  ) {
     const row = await tx.equipmentInspection.findUnique({
-      where: { id },
+      where: { id, ...(assigneeId ? { assignedStaffUserId: assigneeId } : {}) },
       include: inspectionInclude,
     });
     if (!row) throw new NotFoundException('Equipment inspection not found');
-    return this.mapInspection(row);
+    return this.mapInspection(row, Boolean(assigneeId));
   }
 
-  private mapWorkOrder(row: WorkOrderRecord) {
+  private mapWorkOrder(row: WorkOrderRecord, assigneeId?: string) {
     return {
       id: row.id,
       workOrderNumber: row.workOrderNumber,
@@ -2101,9 +2255,11 @@ export class MaintenanceService {
       productName: row.productNameSnapshot,
       assetNumber: row.assetNumberSnapshot,
       serialNumber: row.serialNumberSnapshot,
-      sourceRentalReturnItemId: row.sourceRentalReturnItemId,
-      sourceRentalIssueId: row.sourceRentalIssueId,
-      sourceInspectionId: row.sourceInspectionId,
+      sourceRentalReturnItemId: assigneeId
+        ? null
+        : row.sourceRentalReturnItemId,
+      sourceRentalIssueId: assigneeId ? null : row.sourceRentalIssueId,
+      sourceInspectionId: assigneeId ? null : row.sourceInspectionId,
       assignedStaff: row.assignedStaff
         ? {
             id: row.assignedStaff.id,
@@ -2142,7 +2298,7 @@ export class MaintenanceService {
         actor: operation.actor,
         createdAt: operation.createdAt.toISOString(),
       })),
-      inspections: row.inspections.map((inspection) => ({
+      inspections: (assigneeId ? [] : row.inspections).map((inspection) => ({
         id: inspection.id,
         inspectionNumber: inspection.inspectionNumber,
         type: inspection.type,
@@ -2169,7 +2325,7 @@ export class MaintenanceService {
     };
   }
 
-  private mapInspection(row: InspectionRecord) {
+  private mapInspection(row: InspectionRecord, scoped = false) {
     return {
       id: row.id,
       inspectionNumber: row.inspectionNumber,
@@ -2182,8 +2338,10 @@ export class MaintenanceService {
       productName: row.productNameSnapshot,
       assetNumber: row.assetNumberSnapshot,
       serialNumber: row.serialNumberSnapshot,
-      sourceWorkOrderId: row.sourceWorkOrderId,
-      generatedWorkOrderId: row.generatedWorkOrder?.id ?? null,
+      sourceWorkOrderId: scoped ? null : row.sourceWorkOrderId,
+      generatedWorkOrderId: scoped
+        ? null
+        : (row.generatedWorkOrder?.id ?? null),
       ingressMoved: row.ingressMoved,
       assignedStaff: row.assignedStaff,
       createdBy: row.createdBy,

@@ -24,6 +24,10 @@ import type {
   ReviewRentalChangeRequestInput,
   SubmitRentalChangeRequestInput,
 } from '@mensah-rentals/validation';
+import {
+  assignedSalesActor,
+  liveAssignedSalesActor,
+} from '../authorization/operational-scope';
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
@@ -295,9 +299,14 @@ export class RentalChangeRequestService {
     return this.publicById(access.rentalRequestId, id);
   }
 
-  async adminList(): Promise<AdminRentalChangeRequestResponse[]> {
+  async adminList(
+    assignee?: string,
+  ): Promise<AdminRentalChangeRequestResponse[]> {
     return (
       await prisma.rentalChangeRequest.findMany({
+        where: assignee
+          ? { rentalRequest: { assignedToUserId: assignee } }
+          : {},
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 100,
         select: changeSelect,
@@ -305,9 +314,15 @@ export class RentalChangeRequestService {
     ).map((change) => this.mapAdmin(change));
   }
 
-  async adminDetail(id: string): Promise<AdminRentalChangeRequestResponse> {
-    const change = await prisma.rentalChangeRequest.findUnique({
-      where: { id },
+  async adminDetail(
+    id: string,
+    assignee?: string,
+  ): Promise<AdminRentalChangeRequestResponse> {
+    const change = await prisma.rentalChangeRequest.findFirst({
+      where: {
+        id,
+        ...(assignee ? { rentalRequest: { assignedToUserId: assignee } } : {}),
+      },
       select: changeSelect,
     });
     if (!change) throw new NotFoundException('Change request not found');
@@ -337,6 +352,15 @@ export class RentalChangeRequestService {
           status: true,
         },
       });
+      const assignee = await liveAssignedSalesActor(tx, actor.id);
+      if (assignee) {
+        const matching = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "RentalRequest"
+          WHERE "id" = ${change.rentalRequestId} AND "assignedToUserId" = ${assignee} FOR SHARE
+        `;
+        if (!matching.length)
+          throw new NotFoundException('Change request not found');
+      }
       if (change.reviewVersion !== input.expectedVersion)
         throw new ConflictException(
           'This change request changed since it was loaded.',
@@ -368,7 +392,7 @@ export class RentalChangeRequestService {
       });
       void payloadHash;
     });
-    return this.adminDetail(id);
+    return this.adminDetail(id, assignedSalesActor(actor));
   }
 
   private async publicById(

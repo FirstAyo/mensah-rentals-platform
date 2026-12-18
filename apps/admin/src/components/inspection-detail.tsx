@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { EquipmentInspectionDetail } from '@/lib/maintenance-types';
 import { humanizeMaintenance, maintenanceDate } from '@/lib/maintenance-types';
 import { MaintenanceNavigation } from './maintenance-navigation';
+import { EnquiryAssignmentPanel } from './enquiry-assignment-panel';
 import { OperationalConfirmationDialog } from './operational-confirmation-dialog';
 
 type Action = 'start' | 'pass' | 'fail' | 'cancel';
@@ -160,6 +161,10 @@ export function InspectionDetailView({
         </div>
       </header>
       <MaintenanceNavigation canViewInspections />
+      {can('maintenance.assign') &&
+      (data.status === 'SCHEDULED' || data.status === 'IN_PROGRESS') ? (
+        <EnquiryAssignmentPanel kind="inspection" id={id} onSaved={load} />
+      ) : null}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
         <div className="space-y-4">
           <section className="rounded-xl border bg-card p-5">

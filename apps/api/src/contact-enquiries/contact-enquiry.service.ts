@@ -16,6 +16,8 @@ import type {
   SubmitContactEnquiryInput,
   UpdateContactEnquiryStatusInput,
 } from '@mensah-rentals/validation';
+import { scopedEnquiryMutation } from '../authorization/enquiry-assignment';
+import { liveAssignedSalesActor } from '../authorization/operational-scope';
 
 const RECEIPT_MESSAGE =
   'Thank you. Your enquiry has been received by Mensah Rentals & Services.';
@@ -92,8 +94,14 @@ export class ContactEnquiryService {
     );
   }
 
-  async list(query: ContactEnquiryListQuery) {
+  async list(query: ContactEnquiryListQuery, assignee?: string) {
     const where: Prisma.ContactEnquiryWhereInput = {
+      ...(assignee ? { AND: [{ assignedToUserId: assignee }] } : {}),
+      ...(query.assignment === 'UNASSIGNED'
+        ? { assignedToUserId: null }
+        : query.assignment === 'ASSIGNED'
+          ? { assignedToUserId: { not: null } }
+          : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.search
         ? {
@@ -131,14 +139,17 @@ export class ContactEnquiryService {
     };
   }
 
-  async get(id: string): Promise<AdminContactEnquiryResponse> {
-    const enquiry = await prisma.contactEnquiry.findUnique({
+  async get(
+    id: string,
+    assignee?: string,
+  ): Promise<AdminContactEnquiryResponse> {
+    const enquiry = await prisma.contactEnquiry.findFirst({
       include: {
         statusUpdatedBy: {
           select: { firstName: true, id: true, lastName: true },
         },
       },
-      where: { id },
+      where: { id, ...(assignee ? { assignedToUserId: assignee } : {}) },
     });
     if (!enquiry) throw new NotFoundException('Contact enquiry was not found');
     return {
@@ -155,6 +166,7 @@ export class ContactEnquiryService {
   ): Promise<AdminContactEnquiryResponse> {
     const payloadHash = this.hash({ id, status: input.status });
     await prisma.$transaction(async (tx) => {
+      await scopedEnquiryMutation(tx, 'contact', id, actorUserId);
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`contact-enquiry:${id}`}))`;
       const replay = await tx.platformAuditEvent.findUnique({
         where: { sourceKey: `contact-enquiry-status:${input.operationId}` },
@@ -192,7 +204,10 @@ export class ContactEnquiryService {
         },
       });
     });
-    return this.get(id);
+    const assignee = await prisma.$transaction((tx) =>
+      liveAssignedSalesActor(tx, actorUserId),
+    );
+    return this.get(id, assignee);
   }
 
   private summary(enquiry: {

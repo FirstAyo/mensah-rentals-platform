@@ -1,5 +1,8 @@
 # Permissions and Roles
 
+See the [Phase 19.3 role policy and rollout checks](phase-19-3-rollout.md) for
+the current Staff, Owner, pricing and export permission boundaries.
+
 ## Phase 19.2 Gallery and Cart enquiries
 
 - `gallery.view`, `gallery.edit`, `gallery.publish`, and `gallery.preview` protect the revisioned Gallery CMS. ADMIN and EDITOR receive all four; SALES_PERSON receives none.

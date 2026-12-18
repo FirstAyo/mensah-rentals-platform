@@ -22,6 +22,10 @@ import type {
   PartiallyApproveRentalRequestDecisionInput,
   RejectRentalRequestDecisionInput,
 } from '@mensah-rentals/validation';
+import {
+  liveAssignedSalesActor,
+  requireRequestAssignment,
+} from '../authorization/operational-scope';
 
 const decisionSelect = {
   customerExplanation: true,
@@ -102,6 +106,7 @@ export class RentalRequestDecisionService {
 
   async current(
     rentalRequestId: string,
+    actorId?: string,
   ): Promise<AdminRentalRequestDecisionResponse | null> {
     await this.ensureRequest(rentalRequestId);
     const request = await prisma.rentalRequest.findUnique({
@@ -116,11 +121,14 @@ export class RentalRequestDecisionService {
       },
       select: decisionSelect,
     });
-    return decision ? this.map(decision) : null;
+    return decision
+      ? this.map(decision, await this.canReadPrice(actorId))
+      : null;
   }
 
   async history(
     rentalRequestId: string,
+    actorId?: string,
   ): Promise<AdminRentalRequestDecisionResponse[]> {
     await this.ensureRequest(rentalRequestId);
     const decisions = await prisma.rentalRequestDecision.findMany({
@@ -128,7 +136,8 @@ export class RentalRequestDecisionService {
       select: decisionSelect,
       orderBy: [{ decidedAt: 'desc' }, { id: 'desc' }],
     });
-    return decisions.map((decision) => this.map(decision));
+    const includePrice = await this.canReadPrice(actorId);
+    return decisions.map((decision) => this.map(decision, includePrice));
   }
 
   private async decide(
@@ -147,6 +156,11 @@ export class RentalRequestDecisionService {
           permissionByOutcome[decisionInput.outcome],
         ]);
         const request = await this.lockRequest(tx, rentalRequestId);
+        await requireRequestAssignment(
+          rentalRequestId,
+          await liveAssignedSalesActor(tx, actor.id),
+          tx,
+        );
         const replay = await tx.rentalRequestDecision.findUnique({
           where: { operationId: decisionInput.input.operationId },
           select: {
@@ -222,7 +236,7 @@ export class RentalRequestDecisionService {
         });
         return decision.id;
       });
-      return this.byId(decisionId);
+      return this.byId(decisionId, actor.id);
     } catch (error) {
       if (this.code(error) !== 'P2002') throw error;
       const replay = await prisma.$transaction(async (tx) => {
@@ -230,6 +244,12 @@ export class RentalRequestDecisionService {
           'rental_request.view',
           permissionByOutcome[decisionInput.outcome],
         ]);
+        await this.lockRequest(tx, rentalRequestId);
+        await requireRequestAssignment(
+          rentalRequestId,
+          await liveAssignedSalesActor(tx, actor.id),
+          tx,
+        );
         return tx.rentalRequestDecision.findUnique({
           where: { operationId: decisionInput.input.operationId },
           select: {
@@ -247,7 +267,7 @@ export class RentalRequestDecisionService {
         replay.outcome === decisionInput.outcome &&
         replay.payloadHash === payloadHash
       )
-        return this.byId(replay.id);
+        return this.byId(replay.id, actor.id);
       throw new ConflictException(
         'This request already has a decision or the operation identifier was reused',
       );
@@ -380,15 +400,38 @@ export class RentalRequestDecisionService {
     if (!request) throw new NotFoundException('Rental request not found');
   }
 
-  private async byId(id: string) {
+  private async byId(id: string, actorId: string) {
     const decision = await prisma.rentalRequestDecision.findUniqueOrThrow({
       where: { id },
       select: decisionSelect,
     });
-    return this.map(decision);
+    return this.map(decision, await this.canReadPrice(actorId));
   }
 
-  private map(decision: SelectedDecision): AdminRentalRequestDecisionResponse {
+  private async canReadPrice(actorId?: string) {
+    if (!actorId) return false;
+    return !!(await prisma.user.findFirst({
+      where: {
+        id: actorId,
+        status: UserStatus.ACTIVE,
+        roles: {
+          some: {
+            role: {
+              permissions: {
+                some: { permission: { key: 'product.pricing.view' } },
+              },
+            },
+          },
+        },
+      },
+      select: { id: true },
+    }));
+  }
+
+  private map(
+    decision: SelectedDecision,
+    includePrice: boolean,
+  ): AdminRentalRequestDecisionResponse {
     return {
       customerExplanation: decision.customerExplanation,
       decidedAt: decision.decidedAt.toISOString(),
@@ -402,14 +445,19 @@ export class RentalRequestDecisionService {
           ...item
         }) => ({
           ...item,
-          defaultUnitPriceCents:
-            rentalRequestRevisionItem.product?.defaultUnitPriceCents === null ||
-            rentalRequestRevisionItem.product?.defaultUnitPriceCents ===
-              undefined
-              ? null
-              : this.safeNumber(
-                  rentalRequestRevisionItem.product.defaultUnitPriceCents,
-                ),
+          ...(includePrice
+            ? {
+                defaultUnitPriceCents:
+                  rentalRequestRevisionItem.product?.defaultUnitPriceCents ===
+                    null ||
+                  rentalRequestRevisionItem.product?.defaultUnitPriceCents ===
+                    undefined
+                    ? null
+                    : this.safeNumber(
+                        rentalRequestRevisionItem.product.defaultUnitPriceCents,
+                      ),
+              }
+            : {}),
           rentalRequestItemId: rentalRequestRevisionItemId,
         }),
       ),
