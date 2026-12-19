@@ -1,5 +1,7 @@
 'use client';
 
+import { loadInventoryProducts } from '../lib/inventory-products';
+
 import type {
   AdminInventoryMetadataResponse,
   AdminInventoryQuantityResponse,
@@ -74,21 +76,7 @@ function InventoryListBody({
   const products = useQuery<AdminProductResponse[]>({
     queryKey: ['inventory-product-options'],
     enabled: showCreate,
-    queryFn: async ({ signal }) => {
-      const options: AdminProductResponse[] = [];
-      for (let page = 1; ; page++) {
-        const response = await fetch(
-          `/api/catalogue/products?page=${page}&pageSize=100`,
-          { signal },
-        );
-        if (!response.ok) throw new Error('Unable to load products.');
-        const result: PaginatedResponse<AdminProductResponse> =
-          await response.json();
-        options.push(...result.items);
-        if (page >= result.meta.totalPages || !result.items.length)
-          return options;
-      }
-    },
+    queryFn: ({ signal }) => loadInventoryProducts(signal),
   });
   async function create() {
     if (isSubmitting) return;
@@ -184,7 +172,13 @@ function InventoryListBody({
               }}
               value={productId}
             >
-              <option value="">Select product</option>
+              <option value="">
+                {products.isPending
+                  ? 'Loading products…'
+                  : products.isError
+                    ? 'Unable to load products'
+                    : 'Select product'}
+              </option>
               {products.data?.map((product) => (
                 <option key={product.id} value={product.id}>
                   {product.name}
@@ -235,7 +229,7 @@ function InventoryListBody({
           ) : null}
           <button
             className="w-fit rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground md:col-span-3"
-            disabled={!productId || isSubmitting}
+            disabled={!productId || isSubmitting || products.isError}
             onClick={() => void create()}
             type="button"
           >

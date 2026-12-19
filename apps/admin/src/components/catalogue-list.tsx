@@ -295,10 +295,15 @@ function TableView({
               <button
                 className="rounded-md border border-border px-2.5 py-1.5 text-sm"
                 onClick={async () => {
-                  await fetch(
+                  const response = await fetch(
                     `/api/catalogue/${resource}/${row.original.id}/activate`,
-                    { method: 'POST', body: '{}' },
+                    {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: '{}',
+                    },
                   );
+                  if (!response.ok) return;
                   await queryClient.invalidateQueries({ queryKey: [resource] });
                 }}
                 type="button"
