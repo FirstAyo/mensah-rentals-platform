@@ -206,11 +206,28 @@ export class ProductMediaService {
     );
   }
 
+  async readPreview(productId: string, imageId: string) {
+    const image = await this.getImage(productId, imageId);
+    const path = this.pathForPublicUrl(image.url);
+    if (!path) throw new NotFoundException('Image not found');
+    return readFile(path).catch(() => {
+      throw new NotFoundException('Image not found');
+    });
+  }
+
   async read(productId: string, filename: string) {
     if (!/^[a-f0-9]{64}\.webp$/.test(filename))
       throw new NotFoundException('Image not found');
     const record = await prisma.productImage.findFirst({
-      where: { productId, url: `/media/products/${productId}/${filename}` },
+      where: {
+        productId,
+        url: `/media/products/${productId}/${filename}`,
+        product: {
+          isActive: true,
+          deletedAt: null,
+          category: { isActive: true, deletedAt: null },
+        },
+      },
       select: { id: true },
     });
     if (!record) throw new NotFoundException('Image not found');

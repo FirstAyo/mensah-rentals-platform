@@ -73,7 +73,14 @@ const revisionInclude = {
           id: true,
           url: true,
           altText: true,
-          product: { select: { name: true } },
+          product: {
+            select: {
+              name: true,
+              isActive: true,
+              deletedAt: true,
+              category: { select: { isActive: true, deletedAt: true } },
+            },
+          },
         },
       },
     },
@@ -587,7 +594,13 @@ export class PublicPagesService {
     const urls = new Map(
       revision.mediaPlacements.map((placement) => [
         placement.slotKey,
-        placement.media?.url ?? placement.productImage?.url ?? null,
+        placement.media?.url ??
+          (placement.productImage?.product.isActive &&
+          !placement.productImage.product.deletedAt &&
+          placement.productImage.product.category.isActive &&
+          !placement.productImage.product.category.deletedAt
+            ? placement.productImage.url
+            : null),
       ]),
     );
     const resolve = (input: unknown, path: string): unknown => {

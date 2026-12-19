@@ -34,6 +34,17 @@ import { ProductMediaService } from './product-media.service';
 export class AdminProductMediaController {
   constructor(private readonly media: ProductMediaService) {}
 
+  @Get(':imageId')
+  @RequirePermissions('product.view')
+  @Header('Cache-Control', 'private, no-store')
+  @Header('Content-Type', 'image/webp')
+  async preview(
+    @Param('productId', new ZodBodyPipe(cuidParamSchema)) productId: string,
+    @Param('imageId', new ZodBodyPipe(cuidParamSchema)) imageId: string,
+  ) {
+    return new StreamableFile(await this.media.readPreview(productId, imageId));
+  }
+
   @Post()
   @RequirePermissions('product.update')
   @AllowMultipart()
@@ -83,7 +94,7 @@ export class PublicProductMediaController {
 
   @Public()
   @Get(':productId/:filename')
-  @Header('Cache-Control', 'public, max-age=31536000, immutable')
+  @Header('Cache-Control', 'no-store')
   @Header('Content-Type', 'image/webp')
   async image(
     @Param('productId', new ZodBodyPipe(cuidParamSchema)) productId: string,

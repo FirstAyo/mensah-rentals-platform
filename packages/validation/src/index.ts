@@ -572,6 +572,7 @@ export const productListQuerySchema = z
     categoryId: cuidParamSchema.optional(),
     categorySlug: catalogueSlugSchema.optional(),
     isActive: optionalBooleanQuery,
+    isInHouse: optionalBooleanQuery,
     isFeatured: optionalBooleanQuery,
     page: boundedPage,
     pageSize: boundedPageSize,
@@ -785,6 +786,7 @@ export const categoryPresentationSchema = z
   .strict();
 
 const productMutableFields = {
+  publication: z.enum(['PUBLIC', 'IN_HOUSE', 'UNPUBLISHED']).optional(),
   categoryId: cuidParamSchema,
   defaultUnitPriceCents: z.number().int().min(0).max(100_000_000).nullable(),
   description: z.string().trim().max(20_000).nullable().optional(),

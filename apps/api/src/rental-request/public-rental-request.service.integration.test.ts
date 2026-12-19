@@ -384,12 +384,13 @@ describe('guest rental requests against PostgreSQL', () => {
     });
     await expect(
       requests.submit(cart.rawToken, undefined, payload()),
-    ).rejects.toThrow(/no longer listed/i);
-    expect((await carts.get(cart.rawToken)).cart.items).toHaveLength(1);
+    ).rejects.toThrow(/at least one listed product/i);
+    expect((await carts.get(cart.rawToken)).cart.items).toHaveLength(0);
     await prisma.product.update({
       where: { id: productId },
       data: { isActive: true },
     });
+    expect((await carts.get(cart.rawToken)).cart.items).toHaveLength(1);
   });
 
   it('enforces immutable submitted request items in PostgreSQL', async () => {

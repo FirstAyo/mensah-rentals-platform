@@ -53,10 +53,15 @@ export async function proxyProductMedia(
 ) {
   if (!idPattern.test(productId) || (imageId && !idPattern.test(imageId)))
     return Response.json({ message: 'Invalid identifier' }, { status: 400 });
-  const allowed = imageId ? new Set(['PUT', 'DELETE']) : new Set(['POST']);
+  const allowed = imageId
+    ? new Set(['GET', 'PUT', 'DELETE'])
+    : new Set(['POST']);
   if (!allowed.has(request.method))
     return Response.json({ message: 'Method not allowed' }, { status: 405 });
-  if (request.headers.get('origin') !== getAdminOrigin())
+  if (
+    request.method !== 'GET' &&
+    request.headers.get('origin') !== getAdminOrigin()
+  )
     return Response.json(
       { message: 'Request origin is not allowed' },
       { status: 403 },
@@ -77,7 +82,11 @@ export async function proxyProductMedia(
   }
   try {
     const body =
-      request.method === 'DELETE' ? '{}' : await readBoundedBody(request);
+      request.method === 'GET'
+        ? undefined
+        : request.method === 'DELETE'
+          ? '{}'
+          : await readBoundedBody(request);
     if (body === null)
       return Response.json(
         { message: 'Image upload exceeds the allowed request size' },

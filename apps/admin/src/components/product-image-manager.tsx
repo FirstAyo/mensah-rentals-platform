@@ -56,7 +56,13 @@ function ImageRow({
   return (
     <li className="grid gap-4 rounded-xl border border-border p-4 sm:grid-cols-[8rem_1fr_auto]">
       <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-muted">
-        <Image alt={image.altText} fill sizes="128px" src={image.url} />
+        <Image
+          alt={image.altText}
+          fill
+          unoptimized
+          sizes="128px"
+          src={`/api/catalogue/products/${productId}/images/${image.id}`}
+        />
       </div>
       <div className="space-y-2">
         <label

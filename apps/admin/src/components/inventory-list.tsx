@@ -71,17 +71,23 @@ function InventoryListBody({
       },
     },
   );
-  const products = useQuery<PaginatedResponse<AdminProductResponse>>({
+  const products = useQuery<AdminProductResponse[]>({
     queryKey: ['inventory-product-options'],
     enabled: showCreate,
-    queryFn: async () => {
-      const response = await fetch(
-        '/api/catalogue/products?page=1&pageSize=100',
-      );
-      if (!response.ok) throw new Error('Unable to load products.');
-      return response.json() as Promise<
-        PaginatedResponse<AdminProductResponse>
-      >;
+    queryFn: async ({ signal }) => {
+      const options: AdminProductResponse[] = [];
+      for (let page = 1; ; page++) {
+        const response = await fetch(
+          `/api/catalogue/products?page=${page}&pageSize=100`,
+          { signal },
+        );
+        if (!response.ok) throw new Error('Unable to load products.');
+        const result: PaginatedResponse<AdminProductResponse> =
+          await response.json();
+        options.push(...result.items);
+        if (page >= result.meta.totalPages || !result.items.length)
+          return options;
+      }
     },
   });
   async function create() {
@@ -179,9 +185,14 @@ function InventoryListBody({
               value={productId}
             >
               <option value="">Select product</option>
-              {products.data?.items.map((product) => (
+              {products.data?.map((product) => (
                 <option key={product.id} value={product.id}>
                   {product.name}
+                  {product.isInHouse
+                    ? ' (in-house)'
+                    : !product.isActive
+                      ? ' (unpublished)'
+                      : ''}
                 </option>
               ))}
             </select>

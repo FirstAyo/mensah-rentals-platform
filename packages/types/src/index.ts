@@ -204,6 +204,7 @@ export interface AdminProductResponse {
   id: string;
   images: AdminProductImageResponse[];
   isActive: boolean;
+  isInHouse: boolean;
   isFeatured: boolean;
   name: string;
   rentalUnit: string;

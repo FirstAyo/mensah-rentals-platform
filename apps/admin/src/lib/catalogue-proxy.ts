@@ -12,6 +12,7 @@ const queryKeys = new Set([
   'sortBy',
   'sortDirection',
   'isActive',
+  'isInHouse',
   'isFeatured',
   'categoryId',
   'categorySlug',

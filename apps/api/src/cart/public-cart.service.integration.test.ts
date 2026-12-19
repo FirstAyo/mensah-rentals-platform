@@ -122,7 +122,7 @@ describe('public rental cart against PostgreSQL', () => {
     expect((await cart.get(second.rawToken)).cart.desiredUnitCount).toBe(11);
   });
 
-  it('rejects new inactive products and retains deactivated customer intent as no longer listed', async () => {
+  it('rejects inactive products and hides unpublished lines in existing carts', async () => {
     await expect(
       cart.setItem(undefined, inactiveSlug, { desiredQuantity: 1 }),
     ).rejects.toThrow(/not listed/);
@@ -134,7 +134,7 @@ describe('public rental cart against PostgreSQL', () => {
       data: { isActive: false },
     });
     const loaded = await cart.get(current.rawToken);
-    expect(loaded.cart.items[0]?.product.requestable).toBe(false);
+    expect(loaded.cart.items).toEqual([]);
     await prisma.product.update({
       where: { id: productId },
       data: { isActive: true },

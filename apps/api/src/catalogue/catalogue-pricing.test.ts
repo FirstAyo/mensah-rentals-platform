@@ -80,6 +80,33 @@ function setup(grants: string[]) {
   };
 }
 
+describe('product publication', () => {
+  it.each([
+    ['PUBLIC', true, false],
+    ['IN_HOUSE', false, true],
+    ['UNPUBLISHED', false, false],
+  ] as const)(
+    'maps %s consistently on create and edit',
+    async (publication, isActive, isInHouse) => {
+      const { catalogue, tx } = setup(['product.create', 'product.update']);
+      const input = { ...metadata, publication };
+      await catalogue.createProduct(createProductSchema.parse(input), 'staff');
+      await catalogue.updateProduct(
+        id,
+        updateProductSchema.parse(input),
+        'staff',
+      );
+      for (const operation of [tx.product.create, tx.product.update]) {
+        expect(operation).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ isActive, isInHouse }),
+          }),
+        );
+      }
+    },
+  );
+});
+
 describe('confidential catalogue pricing', () => {
   it('omits the amount from list, detail, activation and mutations unless staff has live read permission', async () => {
     const { catalogue, tx } = setup(['product.update', 'product.create']);

@@ -16,6 +16,7 @@ const MAX_CART_LINES = 50;
 
 const cartSelect = {
   items: {
+    where: { product: { isActive: true } },
     orderBy: [{ createdAt: 'asc' as const }, { productId: 'asc' as const }],
     select: {
       desiredQuantity: true,
@@ -100,7 +101,9 @@ export class PublicCartService {
         select: { productId: true },
       });
       if (!existing) {
-        const count = await tx.cartItem.count({ where: { cartId } });
+        const count = await tx.cartItem.count({
+          where: { cartId, product: { isActive: true } },
+        });
         if (count >= MAX_CART_LINES)
           throw new UnprocessableEntityException(
             `A rental cart can contain at most ${MAX_CART_LINES} equipment types`,

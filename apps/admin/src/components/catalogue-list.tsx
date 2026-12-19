@@ -180,7 +180,12 @@ function TableView({
         pageSize: '20',
       });
       if (search.trim()) params.set('search', search.trim());
-      if (status) params.set('isActive', status);
+      if (status === 'in-house') params.set('isInHouse', 'true');
+      else if (status) {
+        params.set('isActive', status);
+        if (resource === 'products' && status === 'false')
+          params.set('isInHouse', 'false');
+      }
       if (categoryId) params.set('categoryId', categoryId);
       if (sort) {
         const [sortBy, sortDirection] = sort.split(':');
@@ -227,7 +232,15 @@ function TableView({
           <span
             className={`rounded-full px-2.5 py-1 text-xs font-semibold ${row.original.isActive ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-muted text-muted-foreground'}`}
           >
-            {row.original.isActive ? 'Active' : 'Inactive'}
+            {'isInHouse' in row.original
+              ? row.original.isInHouse
+                ? 'In-house'
+                : row.original.isActive
+                  ? 'Public'
+                  : 'Unpublished'
+              : row.original.isActive
+                ? 'Active'
+                : 'Inactive'}
           </span>
         ),
       },
@@ -276,7 +289,9 @@ function TableView({
                 Delete
               </button>
             ) : null}
-            {canUpdate && !row.original.isActive ? (
+            {canUpdate &&
+            !row.original.isActive &&
+            !('isInHouse' in row.original && row.original.isInHouse) ? (
               <button
                 className="rounded-md border border-border px-2.5 py-1.5 text-sm"
                 onClick={async () => {
@@ -288,7 +303,7 @@ function TableView({
                 }}
                 type="button"
               >
-                Activate
+                {resource === 'products' ? 'Publish' : 'Activate'}
               </button>
             ) : null}
           </div>
@@ -388,8 +403,15 @@ function TableView({
               }}
             >
               <option value="">All statuses</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
+              <option value="true">
+                {resource === 'products' ? 'Public' : 'Active'}
+              </option>
+              {resource === 'products' && (
+                <option value="in-house">In-house</option>
+              )}
+              <option value="false">
+                {resource === 'products' ? 'Unpublished' : 'Inactive'}
+              </option>
             </select>
           </label>
           <label>

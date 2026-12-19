@@ -237,6 +237,7 @@ export class PublicRentalRequestService {
         where: { id: cartId },
         select: {
           items: {
+            where: { product: { isActive: true } },
             orderBy: [{ createdAt: 'asc' }, { productId: 'asc' }],
             select: {
               desiredQuantity: true,

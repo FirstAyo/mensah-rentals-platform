@@ -8,5 +8,6 @@ async function proxy(
   return proxyProductMedia(request, id, imageId);
 }
 
+export const GET = proxy;
 export const PUT = proxy;
 export const DELETE = proxy;

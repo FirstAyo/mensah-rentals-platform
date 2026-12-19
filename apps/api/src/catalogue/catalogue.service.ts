@@ -75,6 +75,7 @@ const productSelect = {
   id: true,
   images: { orderBy: [{ sortOrder: 'asc' as const }, { id: 'asc' as const }] },
   isActive: true,
+  isInHouse: true,
   isFeatured: true,
   name: true,
   rentalUnit: true,
@@ -180,6 +181,7 @@ function mapAdminProduct(
       url: image.url,
     })),
     isActive: product.isActive,
+    isInHouse: product.isInHouse,
     isFeatured: product.isFeatured,
     name: product.name,
     rentalUnit: product.rentalUnit,
@@ -531,7 +533,12 @@ export class CatalogueService {
           where: { id: input.categoryId, deletedAt: null },
         });
         if (!category) throw new NotFoundException('Category not found');
-        if (input.isActive && !category.isActive)
+        if (
+          (input.publication
+            ? input.publication === 'PUBLIC'
+            : input.isActive) &&
+          !category.isActive
+        )
           throw new ConflictException(
             'An active product requires an active category',
           );
@@ -583,7 +590,12 @@ export class CatalogueService {
           where: { id: input.categoryId, deletedAt: null },
         });
         if (!category) throw new NotFoundException('Category not found');
-        if (current.isActive && !category.isActive)
+        if (
+          (input.publication
+            ? input.publication === 'PUBLIC'
+            : current.isActive) &&
+          !category.isActive
+        )
           throw new ConflictException(
             'An active product requires an active category',
           );
@@ -1061,6 +1073,7 @@ export class CatalogueService {
   private productWhere(query: ProductListQuery): Prisma.ProductWhereInput {
     return {
       deletedAt: null,
+      isInHouse: query.isInHouse,
       ...(query.isActive === undefined ? {} : { isActive: query.isActive }),
       ...(query.categorySlug ? { category: { slug: query.categorySlug } } : {}),
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
@@ -1160,7 +1173,10 @@ export class CatalogueService {
           : input.descriptionDocument === null
             ? Prisma.DbNull
             : (input.descriptionDocument as Prisma.InputJsonValue),
-      isActive: input.isActive,
+      isActive: input.publication
+        ? input.publication === 'PUBLIC'
+        : input.isActive,
+      isInHouse: input.publication === 'IN_HOUSE',
       isFeatured: input.isFeatured,
       name: input.name,
       rentalUnit: input.rentalUnit,
@@ -1174,6 +1190,12 @@ export class CatalogueService {
     input: UpdateProductInput,
   ): Prisma.ProductUpdateInput {
     return {
+      ...(input.publication
+        ? {
+            isActive: input.publication === 'PUBLIC',
+            isInHouse: input.publication === 'IN_HOUSE',
+          }
+        : {}),
       category: { connect: { id: input.categoryId } },
       ...(input.defaultUnitPriceCents === undefined
         ? {}
@@ -1220,6 +1242,10 @@ export class CatalogueService {
       )
         throw new ConflictException(
           'An active product requires an active category',
+        );
+      if (isActive && product.isInHouse)
+        throw new ConflictException(
+          'Edit the in-house product to publish it explicitly.',
         );
       await tx.product.update({ where: { id }, data: { isActive } });
     });

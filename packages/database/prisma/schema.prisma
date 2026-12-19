@@ -868,7 +868,9 @@ model Product {
   rentalUnit                 String                      @default("each")
   defaultUnitPriceCents      BigInt?
   categoryId                 String
+  /// Legacy public catalogue flag. Both private states keep this false.
   isActive                   Boolean                     @default(true)
+  isInHouse                  Boolean                     @default(false)
   isFeatured                 Boolean                     @default(false)
   createdAt                  DateTime                    @default(now()) @db.Timestamptz(3)
   updatedAt                  DateTime                    @updatedAt @db.Timestamptz(3)

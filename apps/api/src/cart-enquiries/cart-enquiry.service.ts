@@ -83,6 +83,13 @@ export class CartEnquiryService {
       const cart = await tx.cart.findFirst({
         include: {
           items: {
+            where: {
+              product: {
+                isActive: true,
+                deletedAt: null,
+                category: { isActive: true, deletedAt: null },
+              },
+            },
             include: {
               product: {
                 include: { category: true },

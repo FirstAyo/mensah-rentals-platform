@@ -280,7 +280,7 @@ export class InventoryService {
       if (!lifecycle.canRestore)
         throw new ConflictException({
           code: 'INVENTORY_RESTORE_BLOCKED',
-          message: 'Inventory cannot be restored until its product is active.',
+          message: 'Inventory cannot be restored for a deleted product.',
           blockers: lifecycle.restoreBlockers,
         });
       await tx.inventory.update({
@@ -400,8 +400,8 @@ export class InventoryService {
         where: { id: input.productId },
       });
       if (!product) throw new NotFoundException('Product not found');
-      if (!product.isActive || product.deletedAt)
-        throw new ConflictException('Inventory requires an active product');
+      if (product.deletedAt)
+        throw new ConflictException('Inventory requires a non-deleted product');
       if (
         await tx.inventory.findUnique({ where: { productId: input.productId } })
       )
@@ -918,8 +918,7 @@ export class InventoryService {
     if (activeInspectionCount) archiveBlockers.push('ACTIVE_INSPECTION');
     const restoreBlockers: string[] = [];
     if (inventory.isActive) restoreBlockers.push('ALREADY_ACTIVE');
-    if (!inventory.product.isActive || inventory.product.deletedAt)
-      restoreBlockers.push('PRODUCT_INACTIVE');
+    if (inventory.product.deletedAt) restoreBlockers.push('PRODUCT_DELETED');
     return {
       inventoryId,
       isActive: inventory.isActive,

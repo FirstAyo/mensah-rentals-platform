@@ -249,6 +249,38 @@ describe('inventory service against PostgreSQL', () => {
     ).toBeGreaterThan(0);
   });
 
+  it.each([true, false])(
+    'keeps private products in the same inventory (in-house: %s)',
+    async (isInHouse) => {
+      const item = await product(isInHouse ? 'Internal' : 'Unpublished');
+      await prisma.product.update({
+        where: { id: item.id },
+        data: { isActive: false, isInHouse },
+      });
+      const inventory = await service.create(actorId, {
+        productId: item.id,
+        trackingMode: 'BULK',
+        initialQuantity: 3,
+        initialState: 'RENTABLE',
+        operationId: randomUUID(),
+        reason: 'Initial stock',
+      });
+      const results = await catalogue.listPublicProducts({
+        page: 1,
+        pageSize: 100,
+        search: item.slug,
+        sortBy: 'name',
+        sortDirection: 'asc',
+      });
+      expect(results.items).toHaveLength(0);
+      await prisma.product.update({
+        where: { id: item.id },
+        data: { isActive: true, isInHouse: false },
+      });
+      expect((await service.quantities(inventory.id)).totalQuantity).toBe(3);
+    },
+  );
+
   it('adds and reduces owned bulk stock idempotently with immutable audit evidence', async () => {
     const currentProduct = await product('Owned stock');
     const created = await service.create(actorId, {

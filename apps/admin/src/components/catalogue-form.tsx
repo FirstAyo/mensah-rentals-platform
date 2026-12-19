@@ -27,6 +27,7 @@ interface Values {
   description: string;
   defaultUnitPrice: string;
   isActive: boolean;
+  publication: 'PUBLIC' | 'IN_HOUSE' | 'UNPUBLISHED';
   isFeatured: boolean;
   name: string;
   rentalUnit: string;
@@ -40,6 +41,7 @@ const defaults: Values = {
   description: '',
   defaultUnitPrice: '',
   isActive: true,
+  publication: 'PUBLIC',
   isFeatured: false,
   name: '',
   rentalUnit: 'each',
@@ -117,6 +119,11 @@ function FormBody({
       ...('categoryId' in record
         ? {
             categoryId: record.categoryId,
+            publication: record.isInHouse
+              ? 'IN_HOUSE'
+              : record.isActive
+                ? 'PUBLIC'
+                : 'UNPUBLISHED',
             defaultUnitPrice:
               record.defaultUnitPriceCents == null
                 ? ''
@@ -187,7 +194,9 @@ function FormBody({
         rentalUnit: values.rentalUnit,
         isFeatured: values.isFeatured,
         specifications,
-        ...(id ? {} : { isActive: values.isActive }),
+        ...(!id || dirtyFields.publication
+          ? { publication: values.publication }
+          : {}),
       };
       const parsed = (id ? updateProductSchema : createProductSchema).safeParse(
         candidate,
@@ -348,7 +357,20 @@ function FormBody({
             <textarea className={field} rows={7} {...register('description')} />
           </label>
         )}
-        {!id ? (
+        {resource === 'products' ? (
+          <label className="block space-y-2">
+            <span>Product visibility</span>
+            <select className={field} {...register('publication')}>
+              <option value="PUBLIC">Active · Public</option>
+              <option value="IN_HOUSE">Active · In-house only</option>
+              <option value="UNPUBLISHED">Inactive · Unpublished</option>
+            </select>
+            <span className="block text-sm text-muted-foreground">
+              Only public products appear in the customer catalogue. All three
+              options use the same inventory.
+            </span>
+          </label>
+        ) : !id ? (
           <label className="flex items-center gap-2">
             <input type="checkbox" {...register('isActive')} /> Active and
             visible publicly

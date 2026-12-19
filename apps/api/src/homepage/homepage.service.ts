@@ -665,6 +665,20 @@ export class HomepageService {
           },
         },
         mediaPlacements: {
+          where: {
+            OR: [
+              { productImageId: null },
+              {
+                productImage: {
+                  product: {
+                    isActive: true,
+                    deletedAt: null,
+                    category: { isActive: true, deletedAt: null },
+                  },
+                },
+              },
+            ],
+          },
           include: { media: true, productImage: true },
         },
       },
