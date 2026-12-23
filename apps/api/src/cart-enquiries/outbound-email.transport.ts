@@ -7,6 +7,7 @@ import type { ApiEnvironment } from '@mensah-rentals/validation';
 
 export interface OutboundEmailMessage {
   recipient: string;
+  replyTo?: { address: string; name: string };
   subject: string;
   textBody: string;
 }
@@ -83,6 +84,7 @@ export class SmtpOutboundEmailTransport implements OutboundEmailTransport {
   async send(message: OutboundEmailMessage): Promise<OutboundEmailSendResult> {
     const result = await this.mailer.sendMail({
       from: this.from,
+      ...(message.replyTo ? { replyTo: message.replyTo } : {}),
       subject: message.subject,
       text: message.textBody,
       to: message.recipient,

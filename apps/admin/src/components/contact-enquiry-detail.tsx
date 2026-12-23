@@ -19,6 +19,7 @@ export function ContactEnquiryDetail({
   const [data, setData] = useState<AdminContactEnquiryResponse | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sendingCopy, setSendingCopy] = useState(false);
   const load = useCallback(
     () =>
       fetch(`/api/contact-enquiries/${id}`, { cache: 'no-store' })
@@ -37,6 +38,42 @@ export function ContactEnquiryDetail({
     [id],
   );
   useEffect(() => void load(), [load]);
+  const copyPending =
+    data?.emailStatus === 'QUEUED' || data?.emailStatus === 'PROCESSING';
+  useEffect(() => {
+    if (!copyPending) return;
+    const timer = setInterval(() => void load(), 5_000);
+    return () => clearInterval(timer);
+  }, [copyPending, load]);
+  async function sendCopy() {
+    if (sendingCopy || copyPending) return;
+    setSendingCopy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/contact-enquiries/${id}/send-copy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(
+          typeof result?.message === 'string'
+            ? result.message
+            : 'Could not queue the email copy.',
+        );
+      }
+      await load();
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Could not queue the email copy.',
+      );
+    } finally {
+      setSendingCopy(false);
+    }
+  }
   async function update(status: ContactEnquiryStatusResponse) {
     if (!data || busy || status === data.status) return;
     setBusy(true);
@@ -94,6 +131,28 @@ export function ContactEnquiryDetail({
           <p className="mt-2 whitespace-pre-wrap leading-7">{data.message}</p>
         </div>
       </section>
+      {canManage && (
+        <section className="space-y-3 rounded-xl border bg-card p-5">
+          <h2 className="font-semibold">Company inbox</h2>
+          <p role="status" className="text-sm text-muted-foreground">
+            {copyPending
+              ? 'Email copy queued for delivery.'
+              : data.emailStatus === 'SENT'
+                ? 'Email accepted by the mail server. This does not confirm inbox delivery.'
+                : data.emailStatus === 'FAILED'
+                  ? 'The last delivery attempt failed. You can send another copy.'
+                  : 'No email copy has been sent for this enquiry.'}
+          </p>
+          <button
+            type="button"
+            disabled={sendingCopy || copyPending}
+            onClick={() => void sendCopy()}
+            className="min-h-11 rounded-md border px-4 text-sm font-medium disabled:opacity-50"
+          >
+            {sendingCopy ? 'Queuing…' : 'Send a copy to inbox'}
+          </button>
+        </section>
+      )}
       {canManage ? (
         <section className="rounded-xl border bg-card p-5">
           <h2 className="font-semibold">Update status</h2>

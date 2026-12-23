@@ -21,6 +21,31 @@ import { liveAssignedSalesActor } from '../authorization/operational-scope';
 
 const RECEIPT_MESSAGE =
   'Thank you. Your enquiry has been received by Mensah Rentals & Services.';
+const COMPANY_EMAIL_PURPOSE = 'CONTACT_ENQUIRY_COMPANY' as const;
+
+function companyCopy(
+  input: Pick<
+    SubmitContactEnquiryInput,
+    'name' | 'email' | 'phone' | 'company' | 'enquiryType' | 'message'
+  >,
+  referenceNumber: string,
+) {
+  return {
+    purpose: COMPANY_EMAIL_PURPOSE,
+    recipient: 'info@mensahrentals.com',
+    subject: `Contact enquiry ${referenceNumber}`,
+    textBody: [
+      `Contact enquiry: ${referenceNumber}`,
+      `Name: ${input.name}`,
+      `Email: ${input.email}`,
+      `Phone: ${input.phone ?? 'Not provided'}`,
+      `Company: ${input.company ?? 'Not provided'}`,
+      `Enquiry type: ${input.enquiryType}`,
+      '',
+      input.message,
+    ].join('\n'),
+  };
+}
 
 @Injectable()
 export class ContactEnquiryService {
@@ -54,6 +79,7 @@ export class ContactEnquiryService {
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
+        const referenceNumber = this.referenceNumber();
         const created = await prisma.contactEnquiry.create({
           data: {
             company: input.company,
@@ -64,7 +90,10 @@ export class ContactEnquiryService {
             operationId: input.operationId,
             payloadHash,
             phone: input.phone,
-            referenceNumber: this.referenceNumber(),
+            referenceNumber,
+            outboundEmails: {
+              create: companyCopy(input, referenceNumber),
+            },
           },
         });
         return {
@@ -145,6 +174,10 @@ export class ContactEnquiryService {
   ): Promise<AdminContactEnquiryResponse> {
     const enquiry = await prisma.contactEnquiry.findFirst({
       include: {
+        outboundEmails: {
+          where: { purpose: COMPANY_EMAIL_PURPOSE },
+          select: { status: true },
+        },
         statusUpdatedBy: {
           select: { firstName: true, id: true, lastName: true },
         },
@@ -155,8 +188,64 @@ export class ContactEnquiryService {
     return {
       ...this.summary(enquiry),
       message: enquiry.message,
+      emailStatus: enquiry.outboundEmails[0]?.status ?? null,
       statusUpdatedBy: enquiry.statusUpdatedBy,
     };
+  }
+
+  async sendCopy(id: string, actorUserId: string) {
+    await prisma.$transaction(async (tx) => {
+      await scopedEnquiryMutation(tx, 'contact', id, actorUserId);
+      const enquiry = await tx.contactEnquiry.findUniqueOrThrow({
+        where: { id },
+        include: {
+          outboundEmails: { where: { purpose: COMPANY_EMAIL_PURPOSE } },
+        },
+      });
+      const email = enquiry.outboundEmails[0];
+      if (!email) {
+        await tx.outboundEmail.create({
+          data: {
+            ...companyCopy(enquiry, enquiry.referenceNumber),
+            contactEnquiryId: id,
+          },
+        });
+      } else {
+        if (email.status === 'QUEUED' || email.status === 'PROCESSING') return;
+        if (email.updatedAt.getTime() > Date.now() - 60_000)
+          throw new ConflictException(
+            'Please wait a minute after the last email attempt before sending another copy.',
+          );
+        const queued = await tx.outboundEmail.updateMany({
+          where: {
+            id: email.id,
+            status: email.status,
+            attemptCount: email.attemptCount,
+          },
+          data: {
+            status: 'QUEUED',
+            lockedAt: null,
+            nextAttemptAt: null,
+            sentAt: null,
+            providerMessageId: null,
+          },
+        });
+        if (queued.count !== 1) return;
+      }
+      await tx.platformAuditEvent.create({
+        data: {
+          action: 'CONTACT_ENQUIRY_EMAIL_COPY_QUEUED',
+          actorUserId,
+          domain: 'CONTACT_ENQUIRY',
+          entityId: id,
+          entityReference: enquiry.referenceNumber,
+          entityType: 'CONTACT_ENQUIRY',
+          summary:
+            'A copy of the contact enquiry was queued for the company inbox.',
+        },
+      });
+    });
+    return { queued: true };
   }
 
   async updateStatus(

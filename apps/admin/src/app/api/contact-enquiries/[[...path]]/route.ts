@@ -8,3 +8,4 @@ async function proxy(request: Request, context: Context) {
 
 export const GET = proxy;
 export const PUT = proxy;
+export const POST = proxy;

@@ -16,6 +16,7 @@ import {
 } from './outbound-email.transport';
 
 @Module({
+  exports: [OutboundEmailDeliveryService, OUTBOUND_EMAIL_TRANSPORT],
   controllers: [AdminCartEnquiryController, PublicCartEnquiryController],
   providers: [
     CartEnquiryRateLimitGuard,

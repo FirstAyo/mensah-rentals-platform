@@ -70,4 +70,33 @@ describe('fixed Admin contact enquiry proxy', () => {
     expect(response.status).toBe(403);
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  it('forwards send-copy only for same-origin requests', async () => {
+    vi.stubEnv('ADMIN_ORIGIN', 'http://localhost:3001');
+    const fetcher = vi.fn(async () =>
+      Response.json({ queued: true }, { status: 202 }),
+    );
+    const id = 'cm00000000000000000000000';
+    const url = `http://localhost:3001/api/contact-enquiries/${id}/send-copy`;
+    for (const [origin, status] of [
+      ['https://evil.example', 403],
+      ['http://localhost:3001', 202],
+    ] as const) {
+      const response = await proxyContactEnquiries(
+        new Request(url, {
+          method: 'POST',
+          headers: { Origin: origin, 'Content-Type': 'application/json' },
+          body: '{}',
+        }),
+        [id, 'send-copy'],
+        fetcher,
+      );
+      expect(response.status).toBe(status);
+    }
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledWith(
+      `http://127.0.0.1:4000/admin/contact-enquiries/${id}/send-copy`,
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
 });

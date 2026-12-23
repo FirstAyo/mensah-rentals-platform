@@ -16,7 +16,7 @@ export class OutboundEmailDeliveryService {
     private readonly transport: OutboundEmailTransport,
   ) {}
 
-  async attempt(outboundEmailId: string): Promise<void> {
+  async attempt(outboundEmailId: string, dueAt?: Date): Promise<void> {
     if (!this.transport.isAvailable()) return;
 
     const claimed = await prisma.outboundEmail.updateMany({
@@ -24,7 +24,13 @@ export class OutboundEmailDeliveryService {
       where: {
         id: outboundEmailId,
         OR: [
-          { status: { in: ['FAILED', 'QUEUED'] } },
+          { status: 'QUEUED' },
+          {
+            status: 'FAILED',
+            ...(dueAt
+              ? { nextAttemptAt: { lte: dueAt }, attemptCount: { lt: 5 } }
+              : {}),
+          },
           {
             lockedAt: {
               lt: new Date(Date.now() - PROCESSING_LOCK_TIMEOUT_MS),
@@ -38,11 +44,20 @@ export class OutboundEmailDeliveryService {
 
     const email = await prisma.outboundEmail.findUniqueOrThrow({
       where: { id: outboundEmailId },
+      include: { contactEnquiry: { select: { email: true, name: true } } },
     });
     const attemptNumber = email.attemptCount + 1;
     try {
       const result = await this.transport.send({
         recipient: email.recipient,
+        ...(email.contactEnquiry
+          ? {
+              replyTo: {
+                address: email.contactEnquiry.email,
+                name: email.contactEnquiry.name,
+              },
+            }
+          : {}),
         subject: email.subject,
         textBody: email.textBody,
       });

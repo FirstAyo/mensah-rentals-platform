@@ -487,6 +487,7 @@ enum CartEnquiryStatus {
 enum OutboundEmailPurpose {
   CART_ENQUIRY_COMPANY
   CART_ENQUIRY_CUSTOMER_ACKNOWLEDGEMENT
+  CONTACT_ENQUIRY_COMPANY
 }
 
 enum OutboundEmailStatus {
@@ -682,6 +683,7 @@ model ContactEnquiry {
   createdAt             DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt             DateTime             @updatedAt @db.Timestamptz(3)
   statusUpdatedBy       User?                @relation("ContactEnquiryStatusUpdater", fields: [statusUpdatedByUserId], references: [id], onDelete: Restrict)
+  outboundEmails        OutboundEmail[]
 
   @@index([status, createdAt, id])
   @@index([createdAt, id])
@@ -757,7 +759,8 @@ model CartEnquiryItem {
 
 model OutboundEmail {
   id                String                 @id @default(cuid())
-  cartEnquiryId     String
+  cartEnquiryId     String?
+  contactEnquiryId  String?
   purpose           OutboundEmailPurpose
   status            OutboundEmailStatus    @default(QUEUED)
   recipient         String                 @db.VarChar(254)
@@ -772,10 +775,12 @@ model OutboundEmail {
   lastErrorMessage  String?                @db.VarChar(500)
   createdAt         DateTime               @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime               @updatedAt @db.Timestamptz(3)
-  cartEnquiry       CartEnquiry            @relation(fields: [cartEnquiryId], references: [id], onDelete: Restrict)
+  cartEnquiry       CartEnquiry?           @relation(fields: [cartEnquiryId], references: [id], onDelete: Restrict)
+  contactEnquiry    ContactEnquiry?        @relation(fields: [contactEnquiryId], references: [id], onDelete: Restrict)
   attempts          OutboundEmailAttempt[]
 
   @@unique([cartEnquiryId, purpose])
+  @@unique([contactEnquiryId, purpose])
   @@index([status, nextAttemptAt, createdAt])
 }
 

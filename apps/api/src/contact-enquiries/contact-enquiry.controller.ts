@@ -120,4 +120,15 @@ export class AdminContactEnquiryController {
   ) {
     return this.enquiries.updateStatus(id, user.id, input);
   }
+
+  @Post(':id/send-copy')
+  @HttpCode(202)
+  @RequirePermissions('contact_enquiry.view', 'contact_enquiry.manage')
+  @Header('Cache-Control', 'private, no-store')
+  sendCopy(
+    @Param('id', new ZodBodyPipe(cuidParamSchema)) id: string,
+    @CurrentStaffUser() user: StaffUserResponse,
+  ) {
+    return this.enquiries.sendCopy(id, user.id);
+  }
 }

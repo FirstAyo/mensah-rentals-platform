@@ -34,7 +34,11 @@ export async function proxyContactEnquiries(
     (segments.length === 2 &&
       isId &&
       action === 'status' &&
-      request.method === 'PUT');
+      request.method === 'PUT') ||
+    (segments.length === 2 &&
+      isId &&
+      action === 'send-copy' &&
+      request.method === 'POST');
   if (!allowed)
     return Response.json(
       { message: 'Contact enquiry route not allowed' },
@@ -47,7 +51,7 @@ export async function proxyContactEnquiries(
       { status: 400, headers: privateHeaders() },
     );
   let body: string | undefined;
-  if (request.method === 'PUT') {
+  if (request.method === 'PUT' || request.method === 'POST') {
     const invalid = validateMutation(request);
     if (invalid) return invalid;
     const bounded = await readBoundedBody(request);

@@ -1652,6 +1652,7 @@ export interface AdminContactEnquirySummaryResponse {
 
 export interface AdminContactEnquiryResponse
   extends AdminContactEnquirySummaryResponse {
+  emailStatus?: 'QUEUED' | 'PROCESSING' | 'SENT' | 'FAILED' | null;
   message: string;
   statusUpdatedBy: {
     firstName: string;
