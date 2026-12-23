@@ -1,0 +1,57 @@
+# Only the mobile workspace and its shared type/validation workspaces belong
+# in the EAS archive. Keep local-state exclusions after the allow-list.
+/*
+!/apps
+/apps/*
+!/apps/mobile
+!/apps/mobile/**
+!/packages
+/packages/*
+!/packages/config
+!/packages/config/**
+!/packages/types
+!/packages/types/**
+!/packages/validation
+!/packages/validation/**
+!/package.json
+!/pnpm-lock.yaml
+!/pnpm-workspace.yaml
+
+# EAS uses this file instead of .gitignore.
+node_modules/
+.next/
+dist/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.turbo/
+*.tsbuildinfo
+packages/database/generated/
+.env
+.env.*
+.local-backups/
+.local-transfers/
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+storage/
+
+# Build inputs must not include local state, credentials, or signing material.
+.git/
+.agents/
+.codex/
+.aws/
+.expo/
+expo-env.d.ts
+tmp/
+credentials.json
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision

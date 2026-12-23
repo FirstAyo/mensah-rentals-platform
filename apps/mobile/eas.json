@@ -1,0 +1,15 @@
+{
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "MENSAH_APP_VARIANT": "beta",
+        "EXPO_NO_DOTENV": "1"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    }
+  }
+}

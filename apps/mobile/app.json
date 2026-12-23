@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Mensah Rentals",
+    "owner": "firstayo",
+    "slug": "mensah-rentals",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "mensahrentals",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.mensahrentals.mobile",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.mensahrentals.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#F7F3EE"
+      },
+      "predictiveBackGestureEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F7F3EE",
+          "dark": {
+            "backgroundColor": "#111318"
+          },
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
+        }
+      ],
+      "@react-native-community/datetimepicker"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "90f1d776-14c8-4a8a-8d76-c32542fc648d"
+      }
+    }
+  }
+}

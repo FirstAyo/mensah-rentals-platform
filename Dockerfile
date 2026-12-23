@@ -12,6 +12,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
 COPY apps/admin/package.json apps/admin/package.json
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY apps/mobile/package.json apps/mobile/package.json
 COPY packages/auth/package.json packages/auth/package.json
 COPY packages/config/package.json packages/config/package.json
 COPY packages/database/package.json packages/database/package.json
@@ -31,7 +32,7 @@ ENV DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build?schema=public
 ENV SITE_URL=$SITE_URL
 ENV SITE_INDEXING_ENABLED=$SITE_INDEXING_ENABLED
 ENV API_INTERNAL_URL=$API_INTERNAL_URL
-RUN pnpm build
+RUN pnpm exec turbo run build --filter=!@mensah-rentals/mobile
 
 FROM node:22-alpine AS web
 ENV NODE_ENV=production
